@@ -1,5 +1,7 @@
 const REPO = "https://github.com/gamer6969795/Xoroshiro128";
+const API = "https://api.github.com/repos/gamer6969795/Xoroshiro128/contents/data/branches.json";
 const STATUS = { open: "Open", progress: "In progress", done: "Done", dead: "Dead end" };
+const ORDER = ["open", "progress", "done", "dead"];
 
 function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -8,10 +10,49 @@ function linkHref(path) {
   return /^https?:/.test(path) ? path : `${REPO}/blob/main/${path}`;
 }
 
-let state = { filter: "all", data: null };
+/* ---------- maintainer token (kept only in this browser) ---------- */
+function getToken() { try { return localStorage.getItem("p1_token"); } catch (e) { return null; } }
+function setToken(t) { try { t ? localStorage.setItem("p1_token", t) : localStorage.removeItem("p1_token"); } catch (e) {} }
+function ghHeaders() {
+  return { Authorization: `Bearer ${getToken()}`, Accept: "application/vnd.github+json" };
+}
+function b64decode(s) {
+  const bin = atob(s.replace(/\s/g, ""));
+  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+}
+function b64encode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(bin);
+}
+async function readRemote() {
+  const r = await fetch(API + "?ref=main", { headers: ghHeaders(), cache: "no-store" });
+  if (!r.ok) throw new Error(r.status === 401 ? "token rejected" : `GitHub said ${r.status}`);
+  const f = await r.json();
+  return { data: JSON.parse(b64decode(f.content)), sha: f.sha };
+}
+
+/* Commit one status change. Re-reads the file first so edits made elsewhere aren't lost. */
+async function setStatus(id, status) {
+  const { data, sha } = await readRemote();
+  const b = data.branches.find(x => x.id === id);
+  if (!b) throw new Error(`${id} not found`);
+  if (b.status === status) { state.data = data; return; }
+  b.status = status;
+  const r = await fetch(API, {
+    method: "PUT", headers: ghHeaders(),
+    body: JSON.stringify({ message: `Set ${id} to ${STATUS[status]}`, content: b64encode(JSON.stringify(data, null, 2) + "\n"), sha, branch: "main" })
+  });
+  if (!r.ok) throw new Error(r.status === 409 ? "file changed meanwhile, try again" : `GitHub said ${r.status}`);
+  state.data = data;
+}
+
+let state = { filter: "all", data: null, open: null };
 
 function renderBranches() {
   const { groups, branches } = state.data;
+  const admin = !!getToken();
   const root = document.getElementById("groups");
   root.innerHTML = "";
   for (const g of groups) {
@@ -24,9 +65,16 @@ function renderBranches() {
     for (const b of items) {
       const links = (b.links || []).map(([t, p]) => `<a href="${esc(linkHref(p))}">${esc(t)}</a>`).join("");
       const discuss = `${REPO}/issues?q=${encodeURIComponent(b.id)}`;
+      const chip = admin
+        ? `<button class="chip ${esc(b.status)}" data-pad="${esc(b.id)}" title="Change status">${STATUS[b.status] || esc(b.status)} ▾</button>`
+        : `<span class="chip ${esc(b.status)}">${STATUS[b.status] || esc(b.status)}</span>`;
+      const pad = admin && state.open === b.id
+        ? `<div class="keypad">${ORDER.map(s => `<button data-set="${s}" data-id="${esc(b.id)}" class="${s === b.status ? "current" : ""}">${STATUS[s]}</button>`).join("")}<span class="msg" id="msg-${esc(b.id)}"></span></div>`
+        : "";
       cards.insertAdjacentHTML("beforeend", `
         <article class="card" id="${esc(b.id)}">
-          <div class="top"><span class="id">${esc(b.id)}</span><span class="chip ${esc(b.status)}">${STATUS[b.status] || esc(b.status)}</span></div>
+          <div class="top"><span class="id">${esc(b.id)}</span>${chip}</div>
+          ${pad}
           <h4>${esc(b.title)}</h4>
           <p>${esc(b.summary)}</p>
           <div class="gain">Expected gain: ${esc(b.gain)}</div>
@@ -37,7 +85,6 @@ function renderBranches() {
     sec.appendChild(cards);
     root.appendChild(sec);
   }
-  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 
 function renderFilters() {
@@ -45,7 +92,7 @@ function renderFilters() {
   for (const b of state.data.branches) counts[b.status] = (counts[b.status] || 0) + 1;
   const el = document.getElementById("filters");
   el.innerHTML = "";
-  for (const key of ["all", "open", "progress", "done", "dead"]) {
+  for (const key of ["all", ...ORDER]) {
     if (!counts[key]) continue;
     const btn = document.createElement("button");
     btn.textContent = `${key === "all" ? "All" : STATUS[key]} (${counts[key]})`;
@@ -55,10 +102,64 @@ function renderFilters() {
   }
 }
 
+function setupAdmin() {
+  const panel = document.getElementById("admin");
+  const login = document.getElementById("admin-login");
+  const logout = document.getElementById("admin-logout");
+  const msg = document.getElementById("admin-state");
+  const refresh = () => {
+    const on = !!getToken();
+    login.hidden = on; logout.hidden = !on;
+    msg.textContent = on ? "Maintainer mode is on: click a card's status to change it." : "Unlock to change statuses from this page.";
+  };
+  document.getElementById("admin-toggle").onclick = e => { e.preventDefault(); panel.hidden = !panel.hidden; refresh(); };
+  document.getElementById("admin-save").onclick = async () => {
+    const t = document.getElementById("admin-token").value.trim();
+    if (!t) return;
+    setToken(t);
+    try {
+      state.data = (await readRemote()).data;
+      document.getElementById("admin-token").value = "";
+      renderFilters(); renderBranches();
+    } catch (err) {
+      setToken(null);
+      msg.textContent = `Couldn't unlock: ${err.message}.`;
+      return;
+    }
+    refresh();
+  };
+  logout.onclick = () => { setToken(null); state.open = null; refresh(); renderBranches(); };
+  if (getToken()) { panel.hidden = false; refresh(); }
+
+  document.getElementById("groups").addEventListener("click", async e => {
+    const padBtn = e.target.closest("[data-pad]");
+    if (padBtn) { state.open = state.open === padBtn.dataset.pad ? null : padBtn.dataset.pad; renderBranches(); return; }
+    const setBtn = e.target.closest("[data-set]");
+    if (!setBtn) return;
+    const id = setBtn.dataset.id, out = document.getElementById(`msg-${id}`);
+    document.querySelectorAll(".keypad button").forEach(b => (b.disabled = true));
+    if (out) out.textContent = "Saving…";
+    try {
+      await setStatus(id, setBtn.dataset.set);
+      state.open = null;
+      renderFilters(); renderBranches();
+    } catch (err) {
+      if (out) out.textContent = `Not saved: ${err.message}`;
+      document.querySelectorAll(".keypad button").forEach(b => (b.disabled = false));
+    }
+  });
+}
+
 async function main() {
-  state.data = await (await fetch("data/branches.json", { cache: "no-store" })).json();
+  try {
+    // Maintainers read straight from GitHub so changes show before Pages rebuilds.
+    state.data = getToken() ? (await readRemote()).data : null;
+  } catch (e) { state.data = null; }
+  if (!state.data) state.data = await (await fetch("data/branches.json", { cache: "no-store" })).json();
+  setupAdmin();
   renderFilters();
   renderBranches();
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   try {
     const res = await (await fetch("data/results.json", { cache: "no-store" })).json();
     const body = document.querySelector("#scores tbody");

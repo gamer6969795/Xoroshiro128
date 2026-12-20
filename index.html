@@ -48,7 +48,17 @@ decorationSeed = (a * 16*chunkX + b * 16*chunkZ) XOR worldSeed</pre>
   </section>
 </main>
 
-<footer class="wrap muted">Not affiliated with Mojang, Microsoft or Minecraft@Home. Data: <a href="data/branches.json">branches.json</a>, <a href="data/results.json">results.json</a>.</footer>
+<footer class="wrap muted">Not affiliated with Mojang, Microsoft or Minecraft@Home. Data: <a href="data/branches.json">branches.json</a>, <a href="data/results.json">results.json</a>. · <a href="#" id="admin-toggle">Maintainer</a>
+  <div id="admin" hidden>
+    <p id="admin-state"></p>
+    <div id="admin-login">
+      <input type="password" id="admin-token" placeholder="GitHub token (fine-grained, Contents: read and write)" autocomplete="off">
+      <button id="admin-save">Unlock</button>
+      <p>Create one at GitHub → Settings → Developer settings → Fine-grained tokens: repository access <em>only Xoroshiro128</em>, permission <em>Contents: Read and write</em>. It is kept only in this browser.</p>
+    </div>
+    <button id="admin-logout" hidden>Lock and forget token</button>
+  </div>
+</footer>
 <script src="app.js"></script>
 </body>
 </html>
