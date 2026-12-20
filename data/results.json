@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "method": "coord-bits",
+      "name": "coordinate low bits (P1-01)",
+      "status": "correct",
+      "projected_core_seconds": 2413537000.0,
+      "baseline_core_seconds": 2724676000.0,
+      "speedup": 1.1289141206453432,
+      "score": 58.825,
+      "date": "2026-12-20"
+    },
+    {
+      "method": "baseline",
+      "name": "baseline (5 fixed bits)",
+      "status": "correct",
+      "projected_core_seconds": 2756311000.0,
+      "baseline_core_seconds": 2756311000.0,
+      "speedup": 1.0,
+      "score": 59.0,
+      "date": "2026-12-20"
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xoroshiro128 · Problem 1</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="kicker">Minecraft seedfinding · open problem board</p>
+    <h1>Decoration seed → world seed</h1>
+    <p class="lead">Given a decoration seed and the chunk it belongs to, find every Minecraft 1.18+ world seed that produces it, faster than checking 2<sup>59</sup> candidates. This board tracks every method being tried, checks submitted code automatically, and keeps a scoreboard.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="problem">
+    <h2>The problem</h2>
+    <pre class="formula">prng.xSetSeed(worldSeed)                // Xoroshiro128++
+a = prng.nextLongJ() | 1;  b = prng.nextLongJ() | 1
+decorationSeed = (a * 16*chunkX + b * 16*chunkZ) XOR worldSeed</pre>
+    <p>Input: the decoration seed and chunkX, chunkZ (|value| ≤ 1,875,000). Output: all matching 64-bit world seeds. The best known method fixes the last 5 bits of the world seed and brute-forces the other 59. This is draft Bounty Problem 1 from <a href="https://github.com/pseudogravity/xoroshiro/tree/main/bounties/problem1-decorationwithcoords">Minecraft@Home</a>; scores use its formula, <code>59 + log2(your time / baseline time)</code>, so lower is better and each point halves the work.</p>
+  </section>
+
+  <section id="scoreboard">
+    <h2>Scoreboard</h2>
+    <p class="muted">Measured automatically on GitHub's CPUs against a CPU port of the baseline, averaged over 96 random chunks. The official bounty score is measured on GPUs, so treat this as a correctness check and a rough guide.</p>
+    <table id="scores"><thead><tr><th>Method</th><th>Speedup</th><th>Score</th><th>Date</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section id="methods">
+    <h2>Methods</h2>
+    <div class="filters" id="filters"></div>
+    <div id="groups"></div>
+  </section>
+
+  <section id="contribute">
+    <h2>How to contribute</h2>
+    <ol>
+      <li><strong>Pick a branch</strong> marked open above, or <a href="https://github.com/gamer6969795/Xoroshiro128/issues/new?template=propose-branch.yml">propose a new one</a>.</li>
+      <li><strong>Write a method</strong> as <code>methods/&lt;your-name&gt;/method.c</code>, implementing the five functions in <a href="https://github.com/gamer6969795/Xoroshiro128/blob/main/harness/p1.h"><code>harness/p1.h</code></a>. Copy <a href="https://github.com/gamer6969795/Xoroshiro128/blob/main/methods/coord-bits/method.c"><code>methods/coord-bits</code></a> as a starting point. Test locally with <code>python3 harness/run.py &lt;your-name&gt;</code>.</li>
+      <li><strong>Open a pull request</strong> that touches only your method folder. It is checked on 300 planted seeds and benchmarked; if it's correct it is merged automatically and appears on the scoreboard.</li>
+      <li><strong>Share findings that aren't code</strong>, including dead ends, with <a href="https://github.com/gamer6969795/Xoroshiro128/issues/new?template=finding.yml">a finding</a>. Negative results save everyone time.</li>
+    </ol>
+    <p class="muted">Background reading: <a href="https://github.com/gamer6969795/Xoroshiro128/blob/main/research/dead-ends.md">dead ends and why</a> · <a href="https://github.com/gamer6969795/Xoroshiro128/blob/main/research/notes.md">working notes</a> · <a href="https://github.com/gamer6969795/Xoroshiro128/issues/new?template=message.yml">message the maintainer</a></p>
+  </section>
+</main>
+
+<footer class="wrap muted">Not affiliated with Mojang, Microsoft or Minecraft@Home. Data: <a href="data/branches.json">branches.json</a>, <a href="data/results.json">results.json</a>.</footer>
+<script src="app.js"></script>
+</body>
+</html>

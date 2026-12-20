@@ -1,0 +1,57 @@
+# Runs on every pull request. Builds and checks the method(s) the PR touches, with a
+# read-only token. Writes a verdict artifact that automerge.yml acts on.
+name: Check method
+on:
+  pull_request:
+    paths: ["methods/**", "harness/**", "data/**", "research/**", "*.html", "*.js", "*.css", "*.md"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Find what the PR changes
+        id: scope
+        run: |
+          git diff --name-only origin/${{ github.base_ref }}...HEAD > changed.txt
+          cat changed.txt
+          # Auto-merge only PRs that touch files inside exactly one methods/<name>/ folder
+          # (not the baseline). Anything else needs the maintainer.
+          methods=$(grep -E '^methods/[^/]+/' changed.txt | cut -d/ -f2 | sort -u || true)
+          others=$(grep -vE '^methods/[^/]+/' changed.txt || true)
+          count=$(echo "$methods" | grep -c . || true)
+          only=false
+          if [ "$count" = "1" ] && [ -z "$others" ] && [ "$methods" != "baseline" ]; then only=true; fi
+          echo "methods=$(echo $methods)" >> "$GITHUB_OUTPUT"
+          echo "only=$only" >> "$GITHUB_OUTPUT"
+      - name: Check and score
+        id: run
+        if: steps.scope.outputs.methods != ''
+        run: |
+          if python3 harness/run.py ${{ steps.scope.outputs.methods }}; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Write verdict
+        if: always()
+        run: |
+          mkdir -p verdict
+          cp build/summary.md verdict/summary.md 2>/dev/null || echo "No method changed." > verdict/summary.md
+          cat > verdict/verdict.json <<EOF
+          {"pr": ${{ github.event.pull_request.number }},
+           "ok": ${{ steps.run.outputs.ok || 'false' }},
+           "auto": ${{ steps.scope.outputs.only }},
+           "head_sha": "${{ github.event.pull_request.head.sha }}"}
+          EOF
+          cat verdict/verdict.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verdict
+          path: verdict/

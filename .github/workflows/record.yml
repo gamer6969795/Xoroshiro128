@@ -1,0 +1,39 @@
+# When the maintainer pushes method or harness changes directly to main, rescore everything.
+# (Pushes made by the workflows themselves don't trigger this.)
+name: Rescore on push
+on:
+  push:
+    branches: [main]
+    paths: ["methods/**", "harness/**"]
+  workflow_dispatch:
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 harness/run.py --all --record || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: data/results.json
+  commit:
+    needs: record
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: results
+          path: data/
+      - name: Commit scoreboard
+        run: |
+          git config user.name "p1-harness"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/results.json
+          git diff --cached --quiet || git commit -m "Update scoreboard"
+          git push

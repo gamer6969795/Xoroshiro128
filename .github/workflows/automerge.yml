@@ -1,0 +1,81 @@
+# Acts on the verdict from check.yml. Never runs PR code with a write token:
+#   merge  - comments the result and merges (write token, no PR code checked out)
+#   record - reruns every method on main with a read-only token
+#   commit - commits the new data/results.json (write token, no method code run)
+name: Merge and record
+on:
+  workflow_run:
+    workflows: ["Check method"]
+    types: [completed]
+
+jobs:
+  merge:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    outputs:
+      merged: ${{ steps.act.outputs.merged }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verdict
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Comment and merge
+        id: act
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          pr=$(jq -r .pr verdict.json); ok=$(jq -r .ok verdict.json); auto=$(jq -r .auto verdict.json)
+          sha=$(jq -r .head_sha verdict.json)
+          body=$( { echo "### Harness result"; echo; cat summary.md; echo; \
+                    if [ "$ok" = true ] && [ "$auto" = true ]; then echo "Correct, merging automatically."; \
+                    elif [ "$ok" = true ]; then echo "Correct, but this PR changes files outside one method folder, so the maintainer will review it."; \
+                    else echo "Not merged: fix the problem above and push again."; fi; } )
+          gh pr comment "$pr" --repo "$REPO" --body "$body"
+          merged=false
+          if [ "$ok" = true ] && [ "$auto" = true ]; then
+            gh pr merge "$pr" --repo "$REPO" --squash --match-head-commit "$sha" && merged=true
+          fi
+          echo "merged=$merged" >> "$GITHUB_OUTPUT"
+
+  record:
+    needs: merge
+    if: needs.merge.outputs.merged == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 harness/run.py --all --record || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results
+          path: data/results.json
+
+  commit:
+    needs: record
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: results
+          path: data/
+      - name: Commit scoreboard
+        run: |
+          git config user.name "p1-harness"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/results.json
+          git diff --cached --quiet || git commit -m "Update scoreboard"
+          git push

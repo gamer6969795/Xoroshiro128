@@ -1,0 +1,123 @@
+{
+  "groups": [
+    {"id": "filter", "title": "Check fewer seeds", "blurb": "Rule out world seeds before computing anything expensive."},
+    {"id": "cheaper", "title": "Make each check cheaper", "blurb": "Same candidates, less work per candidate."},
+    {"id": "reuse", "title": "Share work between candidates", "blurb": "Compute something once and reuse it for many seeds."},
+    {"id": "algebra", "title": "Change the problem", "blurb": "Algebraic or structural reformulations that could remove whole bits of work."},
+    {"id": "side", "title": "Side quests", "blurb": "Useful for real seedfinding, but they don't change the single-instance bounty score."}
+  ],
+  "branches": [
+    {
+      "id": "P1-01", "group": "filter", "status": "done", "gain": "2^j for coordinates sharing j factors of 2 (avg 1.17x)",
+      "title": "Fixed low bits from even coordinates",
+      "summary": "The world seed's last 5 + j bits are fixed by the decoration seed, where j is the number of factors of 2 both chunk coordinates share.",
+      "details": "a and b are odd, so a*16cx and b*16cz end in known bits. The baseline uses 5 bits; the true number is min(v2(16cx), v2(16cz)) + 1. Known in the channel before this site. Implemented as the example method methods/coord-bits.",
+      "evidence": "Proved; 20,000 random checks; 200 planted seeds recovered.",
+      "links": [["Method code", "methods/coord-bits/method.c"]]
+    },
+    {
+      "id": "P1-02", "group": "filter", "status": "dead", "gain": "none",
+      "title": "More low bits from the decoration seed",
+      "summary": "Bit 5 + j of the world seed can't be predicted from the decoration seed.",
+      "details": "That bit depends on bit 1 of a or b (bit 33 of the 2nd or 4th Xoroshiro output), which is balanced over seeds. Measured agreement 49.8-50.2% over 4 x 40,000 seeds.",
+      "evidence": "Empirical, all |z| <= 1.01.",
+      "links": [["Dead ends", "research/dead-ends.md#more-low-bits"]]
+    },
+    {
+      "id": "P1-03", "group": "filter", "status": "open", "gain": "unknown",
+      "title": "Early rejection from fewer output bits",
+      "summary": "Find a check that rejects most candidates using fewer than the 64 bits the baseline's 32-bit test needs.",
+      "details": "The baseline tests 32 low bits of a*X + b*Z, which needs the top halves of outputs 2 and 4 in full. A test on only the lowest few bits of a and b needs bits 32+ of those outputs, which still depend on the whole state through carries. Open question: is there any cheap partial computation of the outputs that rejects a constant fraction early?",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P1-04", "group": "cheaper", "status": "open", "gain": "est. 1.2-1.3x",
+      "title": "Nearly free first mixer by top-window enumeration",
+      "summary": "Enumerate seeds so only the top bits after the first xorshift change; the lo mixer then needs two small multiplies instead of two 64-bit ones.",
+      "details": "Generalizes the channel's {63, 33, 3} bit-flip observation: flipping those seed bits changes only bit 63 after the first multiply, and leaves the low 36 bits of the second product unchanged (verified on 100,000 inputs). Varying the top m bits of u = t ^ (t >> 30) (m <= 27, bits 60-63 fixed) keeps the low 5 seed bits fixed, so it is compatible with P1-01. The hi mixer still needs a full evaluation. Estimated ~5 ops instead of ~20 for one mixer; the Xoroshiro steps then dominate.",
+      "evidence": "Op-count estimate only; needs an implementation and a benchmark.",
+      "links": [["Notes", "research/notes.md#top-window"]]
+    },
+    {
+      "id": "P1-05", "group": "cheaper", "status": "open", "gain": "est. 1.1-1.5x",
+      "title": "GPU kernel engineering",
+      "summary": "Grid-stride loops, 32-bit index arithmetic, fewer registers, cheaper 32-bit early check.",
+      "details": "The baseline kernel checks one candidate per thread and does its index arithmetic in 64-bit. Classic tuning, no new math. Needs someone with an RTX 4090/5090 to benchmark; the CPU harness here only checks correctness.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P1-06", "group": "cheaper", "status": "open", "gain": "small",
+      "title": "Skip unneeded Xoroshiro work",
+      "summary": "The early check only needs the top halves of outputs 2 and 4; compute only what those need.",
+      "details": "Outputs 1 and 3 aren't needed for the 32-bit test. Check which state words and rotations can be skipped or fused.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P1-07", "group": "reuse", "status": "dead", "gain": "none",
+      "title": "Problem 2's mixer chaining",
+      "summary": "Ordering seeds so one seed's hi mixer is the next seed's lo mixer is incompatible with the low-bit filter.",
+      "details": "The chain steps t -> t + golden, which always changes the 5 fixed low bits, so the next seed in the chain is never a candidate. Problem 1 stays at two mixer calls per candidate.",
+      "evidence": "Proof in research/dead-ends.md.",
+      "links": [["Dead ends", "research/dead-ends.md#chaining"]]
+    },
+    {
+      "id": "P1-08", "group": "reuse", "status": "open", "gain": "est. ~1.05x",
+      "title": "Additive multiply via Gray-code order",
+      "summary": "Flip one bit of u per step so the first multiply of one mixer becomes an add.",
+      "details": "Saves one of four 64-bit multiplies. Mostly subsumed by P1-04, which removes two.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P1-09", "group": "algebra", "status": "open", "gain": "unknown",
+      "title": "Carry-pattern decomposition",
+      "summary": "s XOR (s + golden) takes only 2^35.54 distinct values; fixing one makes the two mixer inputs differ by a known XOR.",
+      "details": "Verified count. Fixing a pattern pins about 28 seed bits, so patterns x remaining bits = 2^64 again. Only helps if fixing a pattern makes something else cheap.",
+      "evidence": "Count verified.",
+      "links": []
+    },
+    {
+      "id": "P1-10", "group": "algebra", "status": "open", "gain": "would be large",
+      "title": "Reduce to Problem 2 (linear constraints)",
+      "summary": "Turn the decoration equation into GF(2)-linear constraints on the xSetSeed output, then use any Problem 2 solver.",
+      "details": "Only useful if Problem 2 gets a fast solver; see P1-12 for why that currently looks hard.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P1-11", "group": "algebra", "status": "dead", "gain": "none",
+      "title": "General SAT solving",
+      "summary": "CryptoMiniSat scales like brute force on scaled versions of Problem 1.",
+      "details": "Scaled models (same structure, n-bit words, real constants truncated) solved exactly. Time grows about 2^0.95 per bit from n = 12 to 22, the same rate as brute force.",
+      "evidence": "Scaling table in research/dead-ends.md.",
+      "links": [["Dead ends", "research/dead-ends.md#sat"]]
+    },
+    {
+      "id": "P1-12", "group": "algebra", "status": "dead", "gain": "none",
+      "title": "xoro_brute-style guess-and-propagate",
+      "summary": "The technique that cracks state-from-two-outputs degenerates to brute force on xSetSeed.",
+      "details": "Same solver: 2^0.71 nodes per bit on state-from-two-outputs (extrapolates to ~2^43 at 64 bits, close to xoro_brute), but 2^1.27 per bit on Problem 2, with exactly 2^n - 1 nodes at n = 10. No constraint can be checked until every seed bit is fixed (only 12 of 128 mixer output bits have partial support).",
+      "evidence": "Scaling tables in research/dead-ends.md.",
+      "links": [["Dead ends", "research/dead-ends.md#guess-and-propagate"]]
+    },
+    {
+      "id": "P1-13", "group": "side", "status": "open", "gain": "N targets for the price of ~32",
+      "title": "Batch reversal at the same chunk",
+      "summary": "One full pass over all seeds with a hash-set lookup handles any number of decoration seeds at the same coordinates.",
+      "details": "Costs 2^64 total instead of 2^59 per target, so it wins once there are more than ~32 targets. Doesn't change the bounty score, but most real pipelines produce many candidates.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P1-14", "group": "side", "status": "open", "gain": "related problem",
+      "title": "Unknown coordinates (lattice)",
+      "summary": "lattice_reverse_cuda.cu: brute-force 2^60 seeds and solve a*x + b*z for small x, z with a 2-D lattice.",
+      "details": "Different problem from the bounty (coordinates unknown). Speedups to the per-seed mixer work (P1-04, P1-05) carry over.",
+      "evidence": "",
+      "links": []
+    }
+  ]
+}

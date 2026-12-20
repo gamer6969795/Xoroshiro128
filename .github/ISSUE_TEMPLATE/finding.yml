@@ -1,0 +1,23 @@
+name: Share a finding
+description: A result that isn't code — a measurement, a proof, or a dead end.
+title: "[finding] "
+labels: ["finding"]
+body:
+  - type: input
+    id: branch
+    attributes:
+      label: Branch ID
+      placeholder: "e.g. P1-04, or 'new'"
+    validations: { required: true }
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of finding
+      options: [Positive result, Dead end, Measurement, Question]
+    validations: { required: true }
+  - type: textarea
+    id: body
+    attributes:
+      label: Details and evidence
+      description: Numbers, code links, how to reproduce.
+    validations: { required: true }

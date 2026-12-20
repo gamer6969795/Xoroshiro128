@@ -1,0 +1,33 @@
+name: Propose a method branch
+description: Suggest a new approach to add to the Methods board.
+title: "[branch] "
+labels: ["branch-proposal"]
+body:
+  - type: input
+    id: title
+    attributes:
+      label: Short title
+      placeholder: "e.g. Precompute a table of partial mixer outputs"
+    validations: { required: true }
+  - type: dropdown
+    id: group
+    attributes:
+      label: Kind of idea
+      options:
+        - Check fewer seeds
+        - Make each check cheaper
+        - Share work between candidates
+        - Change the problem
+        - Side quest (helps seedfinding, not the bounty score)
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What it does and why it could beat the baseline. Say which existing branch it is closest to, if any.
+    validations: { required: true }
+  - type: input
+    id: gain
+    attributes:
+      label: Expected gain
+      placeholder: "e.g. ~1.5x, 2^j for some coordinates, unknown"
