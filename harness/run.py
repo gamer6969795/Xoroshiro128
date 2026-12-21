@@ -16,7 +16,7 @@ import datetime, json, math, os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILD = os.path.join(ROOT, "build")
-BENCH_ROUNDS = 3
+BENCH_ROUNDS = 7   # paired baseline/method runs; the median ratio is reported
 
 # Per-project layout. Problem 1 lives at the repo root, Problem 2 under p2/.
 PROJECTS = {
@@ -51,9 +51,21 @@ def run_json(exe, *args, timeout=600):
 
 
 def bench(exe):
-    # best of several rounds to reduce noise from shared CI machines
-    vals = [run_json(exe, "bench")["projected_core_seconds"] for _ in range(BENCH_ROUNDS)]
-    return min(vals)
+    return run_json(exe, "bench")["projected_core_seconds"]
+
+
+def paired(exe, base_exe):
+    """Run baseline and method back to back BENCH_ROUNDS times (alternating which goes first).
+    A machine slowdown then hits both halves of a pair, so the median ratio is stable."""
+    ratios, ts, bs = [], [], []
+    for i in range(BENCH_ROUNDS):
+        if i % 2:
+            t, b = bench(exe), bench(base_exe)
+        else:
+            b, t = bench(base_exe), bench(exe)
+        ratios.append(b / t); ts.append(t); bs.append(b)
+    med = lambda v: sorted(v)[len(v) // 2]
+    return med(ratios), med(ts), med(bs)
 
 
 def evaluate(method, base_exe, base_t):
@@ -67,12 +79,11 @@ def evaluate(method, base_exe, base_t):
         return {"method": method, "name": chk.get("method", method), "status": "correct",
                 "projected_core_seconds": base_t, "baseline_core_seconds": base_t,
                 "speedup": 1.0, "score": float(P["base_score"])}
-    t = bench(exe)
-    base_t = min(base_t, bench(base_exe))  # re-measure baseline after, keep the best
-    score = P["base_score"] + math.log2(t / base_t)
+    speedup, t, base_t = paired(exe, base_exe)
+    score = P["base_score"] - math.log2(speedup)
     return {"method": method, "name": chk.get("method", method), "status": "correct",
             "projected_core_seconds": t, "baseline_core_seconds": base_t,
-            "speedup": base_t / t, "score": round(score, 3)}
+            "speedup": speedup, "score": round(score, 3)}
 
 
 def main():
