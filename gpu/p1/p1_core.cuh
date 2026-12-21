@@ -58,3 +58,55 @@ static inline int coord_bits(uint64_t D, int64_t cx, int64_t cz, uint64_t *low) 
     *low = (D ^ K) & (k == 64 ? ~0ULL : ((1ULL << k) - 1));
     return k;
 }
+
+// ---- P1-04 top-window (port of methods/top-window/method.c) ----
+// A unit is 2^16 candidates differing only in u bits 44..59, where u = t ^ (t >> 30), t = seed ^ SILVER.
+// Inside a unit the lo mixer costs one add plus two small multiplies; the hi mixer is still full.
+// Valid for 6 <= k <= 14 (k = number of fixed low seed bits from coord_bits).
+#define TW_WIN 16
+#define TW_WLO 44
+#define TW_MA 0xBF58476D1CE4E5B9ULL
+#define TW_MB 0x94D049BB133111EBULL
+
+struct tw_unit { uint64_t U0, W0, c2, K; };
+
+HD tw_unit tw_setup(uint64_t unit, int k, uint64_t low) {
+    tw_unit r;
+    uint64_t U0 = ((unit & ((1ULL << (TW_WLO - k)) - 1)) << k) | ((unit >> (TW_WLO - k)) << 60);
+    uint64_t tlow = (low ^ SILVER) & ((1ULL << k) - 1);
+    uint64_t mixlow = ((U0 >> 30) ^ (U0 >> 60)) & ((1ULL << k) - 1);
+    U0 |= tlow ^ mixlow;
+    uint64_t W0 = U0 * TW_MA;
+    uint64_t v0 = W0 ^ (W0 >> 27);
+    uint64_t vfix = v0 & ~(0xFFFFFULL << TW_WLO) & ~(0xFFFFFULL << 17);
+    r.U0 = U0; r.W0 = W0; r.c2 = (W0 >> 17) & 0xFFFFF; r.K = vfix * TW_MB;
+    return r;
+}
+
+// Candidate j (0 <= j < 2^16) of a unit, given w = W0 + j * (MA << 44). Returns the seed, sets lo.
+HD uint64_t tw_candidate(const tw_unit &u, uint64_t j, uint64_t w, uint64_t &lo) {
+    uint64_t wt = w >> TW_WLO;
+    uint64_t y = u.K + ((wt * TW_MB) << TW_WLO) + (((u.c2 ^ wt) * TW_MB) << 17);
+    lo = y ^ (y >> 31);
+    uint64_t uu = u.U0 | (j << TW_WLO);
+    uint64_t t = uu ^ (uu >> 30) ^ (uu >> 60);
+    return t ^ SILVER;
+}
+
+// Same filter as passes_filter, but with lo supplied (hi computed in full).
+HD bool passes_filter_lo(uint64_t s, uint64_t lo, uint64_t D, int64_t cx, int64_t cz) {
+    uint32_t X32 = (uint32_t)(16 * cx), Z32 = (uint32_t)(16 * cz);
+    uint64_t l = lo, h = mix((s ^ SILVER) + GOLDEN);
+    nxt(l, h);
+    uint32_t al = (uint32_t)(nxt(l, h) >> 32) | 1;
+    nxt(l, h);
+    uint32_t bl = (uint32_t)(nxt(l, h) >> 32) | 1;
+    return (uint32_t)(X32 * al + Z32 * bl) == (uint32_t)(D ^ s);
+}
+
+// Unit that contains a given seed (k <= 14).
+static inline uint64_t tw_locate(uint64_t seed, int k) {
+    uint64_t t = seed ^ SILVER, u = t ^ (t >> 30);
+    uint64_t lowpart = (u >> k) & ((1ULL << (TW_WLO - k)) - 1);
+    return lowpart | ((u >> 60) << (TW_WLO - k));
+}

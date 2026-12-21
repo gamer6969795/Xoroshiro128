@@ -28,8 +28,25 @@ int main() {
         if (k && (s & (k == 64 ? ~0ULL : (1ULL << k) - 1)) != low) bad++;
         if (k < 5 && k != 0) bad++;
     }
+    int tested = 0;
+    // P1-04 top-window: the unit tw_locate picks must contain the seed, and the lo shortcut must equal mix(t).
+    for (int i = 0; i < 300; i++) {
+        uint64_t s = r();
+        int64_t cx = ((int64_t)(r() % 2001) - 1000) << (1 + r() % 9), cz = ((int64_t)(r() % 2001) - 1000) << (1 + r() % 9);
+        uint64_t D = ref_decoration(s, cx, cz), low; int k = coord_bits(D, cx, cz, &low);
+        if (k < 6 || k > 14) continue;
+        tw_unit u = tw_setup(tw_locate(s, k), k, low);
+        uint64_t w = u.W0, step = TW_MA << TW_WLO; int hit = 0;
+        for (uint64_t j = 0; j < (1ULL << TW_WIN); j++, w += step) {
+            uint64_t lo, c = tw_candidate(u, j, w, lo);
+            if (lo != mix(c ^ SILVER) || (c & ((1ULL << k) - 1)) != low) { bad++; break; }
+            if (c == s && passes_filter_lo(c, lo, D, cx, cz) && decoration(c, cx, cz) == D) hit = 1;
+        }
+        if (!hit) bad++;
+        tested++;
+    }
     // Known reference values from worldtodecoration.cpp
     if (ref_decoration(123456789012ULL, 3, -7) != (uint64_t)2670271923735357332LL) bad++;
-    printf(bad ? "FAILED: %d mismatches\n" : "all checks passed (200000 random cases)\n", bad);
+    printf(bad ? "FAILED: %d mismatches\n" : "all checks passed (200000 random cases, %d top-window units)\n", bad ? bad : tested);
     return bad != 0;
 }

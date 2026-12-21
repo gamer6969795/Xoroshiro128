@@ -1,6 +1,6 @@
 # Problem 1 GPU benchmark
 
-Times the bounty baseline (5 fixed low bits) against P1-01 coordinate bits on the same GPU, same seed range.
+Times the bounty baseline (5 fixed low bits), P1-01 coordinate bits and P1-04 top-window on the same GPU, with equal candidate counts for P1-01 and P1-04.
 Self-contained: does not need pseudogravity/xoroshiro (its `bounties/` folder was deleted upstream on 2026-12-21).
 
 | File | What it is |
@@ -24,7 +24,7 @@ On an RTX 4090 use `-arch=sm_89`; on an RTX 5090 use `-arch=sm_120`.
 
 ## What you should see
 
-Both lines must list `found: 123456789012` (the planted world seed). If either doesn't, the result is invalid.
+All three lines must list `found: 123456789012` (the planted world seed). If either doesn't, the result is invalid.
 The default chunk is (12, -40), where coordinate bits fix 7 low bits instead of 5, so the expected speedup is about 4×.
 
 Other cases: `./bench <log2_range> <decorationSeed> <chunkX> <chunkZ>` (decoration seed may be negative, as printed by `worldtodecoration`).
