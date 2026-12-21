@@ -93,12 +93,12 @@
     {
       "id": "P1-05",
       "group": "cheaper",
-      "status": "open",
+      "status": "done",
       "gain": "measured 1.05-1.07x on T4",
       "title": "GPU kernel engineering",
       "summary": "Grid-stride loops, 32-bit index arithmetic, fewer registers, cheaper 32-bit early check.",
       "details": "The baseline kernel checks one candidate per thread and does its index arithmetic in 64-bit. Classic tuning, no new math. Needs someone with an RTX 4090/5090 to benchmark; the CPU harness here only checks correctness.",
-      "evidence": "2026-12-21: the P1-01 kernel runs ~75 PTX ops (mostly 64-bit) per candidate and reached 35.5 G candidates/s on a T4, close to the T4 integer issue limit, so it looks compute-bound. gpu/p1/sweep.cu tests 9 launch shapes and 3 loop structures on the same 2^31 candidates; if all rows match within a few %, launch tuning cannot help and only fewer instructions per candidate can. Result (Tesla T4, 2026-12-21): launch shape is flat (35.5-36.1 G/s for 2-32 blocks/SM and 256-512 threads; only 2x128 is slower). Walking consecutive candidates per thread with a one-add seed step and a 32-bit counter gives 37.98 G/s vs 35.49 G/s for the current default shape (1.07x) and 36.08 G/s for the best grid-stride shape (1.05x); the loop change itself is ~1.05x, planted seed found in every row. The kernel is otherwise compute-bound.",
+      "evidence": "2026-12-21: the P1-01 kernel runs ~75 PTX ops (mostly 64-bit) per candidate and reached 35.5 G candidates/s on a T4, close to the T4 integer issue limit, so it looks compute-bound. gpu/p1/sweep.cu tests 9 launch shapes and 3 loop structures on the same 2^31 candidates; if all rows match within a few %, launch tuning cannot help and only fewer instructions per candidate can. Result (Tesla T4, 2026-12-21): launch shape is flat (35.5-36.1 G/s for 2-32 blocks/SM and 256-512 threads; only 2x128 is slower). Walking consecutive candidates per thread with a one-add seed step and a 32-bit counter gives 37.98 G/s vs 35.49 G/s for the current default shape (1.07x) and 36.08 G/s for the best grid-stride shape (1.05x); the loop change itself is ~1.05x, planted seed found in every row. The kernel is otherwise compute-bound. Combined-kernel tuning sweep (gpu/p1/tune.cu: register cap, unroll 1-8, run length 64-1024, 128-512 threads) on a T4 found no further gain (reported 2026-12-21): the kernel is tuned out.",
       "links": []
     },
     {
@@ -243,12 +243,12 @@
     {
       "id": "P1-20",
       "group": "cheaper",
-      "status": "open",
+      "status": "dead",
       "gain": "est. 1.05-1.2x",
       "title": "Tune for the RTX 5090",
       "summary": "The bounty allows an RTX 4090 or 5090; the 5090's extra SMs and larger L2 may favour a different launch shape.",
       "details": "Grid size, threads per block and candidates per thread were set for older cards. Retune on sm_120 and submit whichever card scores better.",
-      "evidence": "2026-12-21: if gpu/p1/sweep.cu shows the kernel is compute-bound on a T4, the same is likely on a 5090 and this branch has little room. T4 sweep confirmed launch shape barely matters (within ~1%), so retuning for the 5090 likely gains little.",
+      "evidence": "2026-12-21: if gpu/p1/sweep.cu shows the kernel is compute-bound on a T4, the same is likely on a 5090 and this branch has little room. T4 sweep confirmed launch shape barely matters (within ~1%), so retuning for the 5090 likely gains little. T4 sweeps (sweep.cu, tune.cu) showed launch shape and occupancy changes give nothing; the kernel is compute-bound, so 5090-specific launch tuning is not expected to help. Use the same kernel with -arch=sm_120.",
       "links": []
     }
   ]
