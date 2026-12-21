@@ -289,7 +289,7 @@ async function main() {
     setText("gpu-meta", `${esc(g.gpu)}, ${esc(g.date)}. ${esc(g.note)}`);
     document.querySelector("#gpu-table tbody").innerHTML = g.kernels.map(k => `<tr${k.best ? ' class="best"' : ""}>
       <td><a href="${esc(REPO + "/blob/main/" + k.file)}">${esc(k.name)}</a></td>
-      <td class="num">${k.rate.toFixed(2)}</td><td class="num">${k.speedup.toFixed(3)}×</td></tr>`).join("");
+      <td class="num">${k.rate ? k.rate.toFixed(2) : "—"}</td><td class="num">${k.speedup.toFixed(3)}×${k.vsBaseline ? " vs baseline" : ""}</td></tr>`).join("");
     setText("gpu-total", `<strong>${esc(g.total)}</strong>`);
     setText("gpu-date", `(${esc(g.date)})`);
     setText("gpu-tricks", g.tricks.map(t => `<div class="trick"><h4>${esc(t.title)} <span class="gain">${esc(t.gain)}</span>

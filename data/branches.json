@@ -227,12 +227,12 @@
     {
       "id": "P1-19",
       "group": "cheaper",
-      "status": "open",
-      "gain": "measured ~1.30x total on T4 (est.)",
+      "status": "done",
+      "gain": "measured 1.34x on T4 (score 58.58)",
       "title": "One GPU kernel combining P1-01, P1-04 and P1-05",
       "summary": "Stack the coordinate bits, the nearly free lo mixer and kernel tuning in a single kernel.",
       "details": "P1-04 turned out to add almost nothing (see its card), so a combined kernel is mainly P1-01 (1.15x on random coordinates) plus whatever GPU tuning (P1-05) gives. Realistic total ~1.2-1.4x, short of the ~2x a bounty entry needs.",
-      "evidence": "P1-01 and P1-04 measured on the CPU harness; P1-05 unmeasured. Measured parts on a T4: P1-05 loop structure 1.05x (vs best launch shape), P1-04 1.015x. The P1-04 kernel already walks runs, so its 1.015x is not on top of the 1.05x: top-window arithmetic currently costs more than the multiply it saves. Expect ~1.2x over the baseline on average unless a leaner top-window loop wins (gpu/p1/combo.cu). Result (Tesla T4, 2026-12-21, gpu/p1/combo.cu): lean top-window kernel 1.138x over the best grid-stride kernel at equal candidate counts. Combined with P1-01 (1.145x average over random chunks) that is about 1.30x over the baseline, score about 59 - log2(1.30) = 58.62. Needs confirming on an RTX 4090 for a bounty claim.",
+      "evidence": "P1-01 and P1-04 measured on the CPU harness; P1-05 unmeasured. Measured parts on a T4: P1-05 loop structure 1.05x (vs best launch shape), P1-04 1.015x. The P1-04 kernel already walks runs, so its 1.015x is not on top of the 1.05x: top-window arithmetic currently costs more than the multiply it saves. Expect ~1.2x over the baseline on average unless a leaner top-window loop wins (gpu/p1/combo.cu). Result (Tesla T4, 2026-12-21, gpu/p1/combo.cu): lean top-window kernel 1.138x over the best grid-stride kernel at equal candidate counts. Combined with P1-01 (1.145x average over random chunks) that is about 1.30x over the baseline, score about 59 - log2(1.30) = 58.62. Needs confirming on an RTX 4090 for a bounty claim. End-to-end (gpu/p1/final.cu, Tesla T4, 2026-12-21): all three tricks in one solver, timed per chunk type against the baseline on equal fractions of the search space and weighted by how often each chunk type occurs: 1.34x on random chunks, score 58.58. Planted seed found for every chunk type.",
       "links": [
         [
           "Notes",
