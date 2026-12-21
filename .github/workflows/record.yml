@@ -4,7 +4,7 @@ name: Rescore on push
 on:
   push:
     branches: [main]
-    paths: ["methods/**", "harness/**"]
+    paths: ["methods/**", "harness/**", "p2/**"]
   workflow_dispatch:
 
 jobs:
@@ -14,11 +14,14 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
-      - run: python3 harness/run.py --all --record || true
+      - run: |
+          python3 harness/run.py --all --record || true
+          python3 harness/run.py --project p2 --all --record || true
+          mkdir -p out/p2 && cp data/results.json out/ && cp data/p2/results.json out/p2/
       - uses: actions/upload-artifact@v4
         with:
           name: results
-          path: data/results.json
+          path: out/
   commit:
     needs: record
     runs-on: ubuntu-latest
@@ -34,6 +37,6 @@ jobs:
         run: |
           git config user.name "p1-harness"
           git config user.email "actions@users.noreply.github.com"
-          git add data/results.json
+          git add data/results.json data/p2/results.json
           git diff --cached --quiet || git commit -m "Update scoreboard"
           git push

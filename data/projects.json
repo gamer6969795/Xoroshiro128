@@ -1,0 +1,38 @@
+{
+  "projects": [
+    {
+      "id": "p1",
+      "tab": "Problem 1: decoration seed",
+      "kicker": "Minecraft seedfinding · open problem board",
+      "title": "Decoration seed → world seed",
+      "lead": "Given a decoration seed and the chunk it belongs to, find every Minecraft 1.18+ world seed that produces it, faster than checking 2<sup>59</sup> candidates.",
+      "formula": "prng.xSetSeed(worldSeed)                // Xoroshiro128++\na = prng.nextLongJ() | 1;  b = prng.nextLongJ() | 1\ndecorationSeed = (a * 16*chunkX + b * 16*chunkZ) XOR worldSeed",
+      "problem": "Input: the decoration seed and chunkX, chunkZ (|value| ≤ 1,875,000). Output: all matching 64-bit world seeds. The best known method fixes the last 5 bits of the world seed and brute-forces the other 59. This is draft Bounty Problem 1 from <a href=\"https://github.com/pseudogravity/xoroshiro/tree/main/bounties/problem1-decorationwithcoords\">Minecraft@Home</a>; scores use its formula, <code>59 + log2(your time / baseline time)</code>, so lower is better and each point halves the work.",
+      "branches": "data/branches.json",
+      "results": "data/results.json",
+      "methods": "methods",
+      "interface": "harness/p1.h",
+      "example": "methods/coord-bits/method.c",
+      "run": "python3 harness/run.py <your-name>",
+      "checks": "300 planted seeds",
+      "base": 59
+    },
+    {
+      "id": "p2",
+      "tab": "Problem 2: xSetSeed",
+      "kicker": "Minecraft seedfinding · open problem board",
+      "title": "Linear constraints → seed (xSetSeed reversal)",
+      "lead": "Given 64 linear (GF(2)) constraints on the 128 output bits of Xoroshiro128++'s seeding, find every 64-bit seed that satisfies them, faster than the current best: about 16-18x over brute force.",
+      "formula": "x  = seed XOR kSilver\nlo = splitMix64(x);   hi = splitMix64(x + kGolden)\nconstraints:  M · (lo, hi) = target   over GF(2), M is 64 x 128",
+      "problem": "Input: the 64 x 128 constraint matrix and the 64-bit target. Output: all matching seeds. Brute force checks 2<sup>64</sup> seeds with one mixer call each. The current best, <a href=\"https://github.com/Sightem/xsetseed-research\">Sightem/xsetseed-research</a>, reaches about 16-18x on an RTX 4090 (score ≈ 59.8-60.0). This is draft Bounty Problem 2 from <a href=\"https://github.com/pseudogravity/xoroshiro/tree/main/bounties/problem2-xsetseed\">Minecraft@Home</a>; score <code>64 + log2(your time / baseline time)</code>, lower is better.",
+      "branches": "data/p2/branches.json",
+      "results": "data/p2/results.json",
+      "methods": "p2/methods",
+      "interface": "p2/harness/p2.h",
+      "example": "p2/methods/baseline/method.c",
+      "run": "python3 harness/run.py --project p2 <your-name>",
+      "checks": "200 planted seeds",
+      "base": 64
+    }
+  ]
+}

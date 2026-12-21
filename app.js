@@ -1,5 +1,7 @@
 const REPO = "https://github.com/gamer6969795/Xoroshiro128";
-const API = "https://api.github.com/repos/gamer6969795/Xoroshiro128/contents/data/branches.json";
+const API_BASE = "https://api.github.com/repos/gamer6969795/Xoroshiro128/contents/";
+let PROJ = null;                                    // current project (from data/projects.json)
+const api = () => API_BASE + PROJ.branches;
 const STATUS = { open: "Open", progress: "In progress", done: "Done", dead: "Dead end" };
 const ORDER = ["open", "progress", "done", "dead"];
 
@@ -27,7 +29,7 @@ function b64encode(str) {
   return btoa(bin);
 }
 async function readRemote() {
-  const r = await fetch(API + "?ref=main", { headers: ghHeaders(), cache: "no-store" });
+  const r = await fetch(api() + "?ref=main", { headers: ghHeaders(), cache: "no-store" });
   if (!r.ok) throw new Error(r.status === 401 ? "token rejected" : `GitHub said ${r.status}`);
   const f = await r.json();
   return { data: JSON.parse(b64decode(f.content)), sha: f.sha };
@@ -40,7 +42,7 @@ async function setStatus(id, status) {
   if (!b) throw new Error(`${id} not found`);
   if (b.status === status) { state.data = data; return; }
   b.status = status;
-  const r = await fetch(API, {
+  const r = await fetch(api(), {
     method: "PUT", headers: ghHeaders(),
     body: JSON.stringify({ message: `Set ${id} to ${STATUS[status]}`, content: b64encode(JSON.stringify(data, null, 2) + "\n"), sha, branch: "main" })
   });
@@ -150,22 +152,46 @@ function setupAdmin() {
   });
 }
 
+function setText(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
+
+async function loadProject() {
+  const all = (await (await fetch("data/projects.json", { cache: "no-store" })).json()).projects;
+  const want = new URLSearchParams(location.search).get("p") || all[0].id;
+  PROJ = all.find(p => p.id === want) || all[0];
+  document.getElementById("tabs").innerHTML = all.map(p =>
+    `<a href="?p=${esc(p.id)}" class="${p.id === PROJ.id ? "on" : ""}">${esc(p.tab)}</a>`).join("");
+  document.title = `${PROJ.title.replace(/<[^>]+>/g, "")} · Xoroshiro128`;
+  setText("kicker", esc(PROJ.kicker));
+  setText("title", esc(PROJ.title));
+  setText("lead", PROJ.lead);                       // trusted: written by the maintainer
+  document.getElementById("formula").textContent = PROJ.formula;
+  setText("problem-text", PROJ.problem);
+  setText("c-path", esc(`${PROJ.methods}/<your-name>/method.c`));
+  document.getElementById("c-iface").href = `${REPO}/blob/main/${PROJ.interface}`;
+  setText("c-iface-name", esc(PROJ.interface));
+  document.getElementById("c-example").href = `${REPO}/blob/main/${PROJ.example}`;
+  setText("c-example-name", esc(PROJ.example.replace("/method.c", "")));
+  setText("c-run", esc(PROJ.run));
+  setText("c-checks", esc(PROJ.checks));
+}
+
 async function main() {
+  await loadProject();
   try {
     // Maintainers read straight from GitHub so changes show before Pages rebuilds.
     state.data = getToken() ? (await readRemote()).data : null;
   } catch (e) { state.data = null; }
-  if (!state.data) state.data = await (await fetch("data/branches.json", { cache: "no-store" })).json();
+  if (!state.data) state.data = await (await fetch(PROJ.branches, { cache: "no-store" })).json();
   setupAdmin();
   renderFilters();
   renderBranches();
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   try {
-    const res = await (await fetch("data/results.json", { cache: "no-store" })).json();
+    const res = await (await fetch(PROJ.results, { cache: "no-store" })).json();
     const body = document.querySelector("#scores tbody");
     for (const r of res.results) {
       body.insertAdjacentHTML("beforeend", `<tr>
-        <td><a href="${REPO}/tree/main/methods/${encodeURIComponent(r.method)}">${esc(r.name || r.method)}</a></td>
+        <td><a href="${REPO}/tree/main/${PROJ.methods}/${encodeURIComponent(r.method)}">${esc(r.name || r.method)}</a></td>
         <td class="num">${r.speedup.toFixed(2)}×</td>
         <td class="num">${r.score.toFixed(2)}</td>
         <td class="num">${esc(r.date || "")}</td></tr>`);

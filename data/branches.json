@@ -153,7 +153,7 @@
       "gain": "would be large",
       "title": "Reduce to Problem 2 (linear constraints)",
       "summary": "Turn the decoration equation into GF(2)-linear constraints on the xSetSeed output, then use any Problem 2 solver.",
-      "details": "A fast Problem 2 solver now exists: Sightem/xsetseed-research reaches about 16-18x over brute force on an RTX 4090 with a meet-in-the-middle in b-space (the first multiply's output). This branch is open again, but the decoration equation is not GF(2)-linear in xSetSeed's output, so a reduction still needs a new idea.",
+      "details": "Problem 2 has a fast solver (Sightem/xsetseed-research, about 16-18x), tracked on the Problem 2 board. The decoration equation is not GF(2)-linear in xSetSeed's output, so reusing it here still needs a new idea.",
       "evidence": "",
       "links": [
         [
@@ -189,7 +189,7 @@
       "gain": "none",
       "title": "xoro_brute-style guess-and-propagate",
       "summary": "Guessing seed bits degenerates to brute force on xSetSeed. Grouping in b-space instead does not (see P1-10).",
-      "details": "Same solver: 2^0.71 nodes per bit on state-from-two-outputs (extrapolates to ~2^43 at 64 bits, close to xoro_brute), but 2^1.27 per bit on Problem 2, with exactly 2^n - 1 nodes at n = 10. When the search branches on seed bits, no constraint can be checked until every seed bit is fixed. This says nothing about methods that work in intermediate values: Sightem/xsetseed-research groups seeds by the top bits of b and gets about 16x.",
+      "details": "Same solver: 2^0.71 nodes per bit on state-from-two-outputs (extrapolates to ~2^43 at 64 bits, close to xoro_brute), but 2^1.27 per bit on Problem 2, with exactly 2^n - 1 nodes at n = 10. When the search branches on seed bits, no constraint can be checked until every seed bit is fixed. This says nothing about methods that work in intermediate values: Sightem/xsetseed-research groups seeds by the top bits of b and gets about 16x. Problem 2's board tracks the solver that does work: see ?p=p2.",
       "evidence": "Scaling tables in research/dead-ends.md.",
       "links": [
         [
@@ -221,68 +221,31 @@
       "links": []
     },
     {
-      "id": "P1-15",
-      "group": "algebra",
-      "status": "dead",
-      "gain": "none",
-      "title": "Bigger b-space blocks for xsetseed-research",
-      "summary": "Grouping 15 or 16 bits of b instead of 14 gives no extra collapse once the same right-branch bits are required.",
-      "details": "The right-branch collapse depends only on how many low bits of B a probe must know, not on block size: knowing B[0..49] (24 D bits, 19 linear checks) costs about 15.3x at k = 14, 15 and 16 alike. Each bit of B dropped buys about 1.25x fewer probes but loses one linear check, doubling filter hits. k = 14 is the balance point under 64 KB shared memory.",
-      "evidence": "Distinct-probe counts over 400 random blocks per k; table in research/dead-ends.md.",
-      "links": [
-        [
-          "Notes",
-          "research/xsetseed-near-optimality.md#block-size"
-        ]
-      ]
-    },
-    {
-      "id": "P1-16",
-      "group": "algebra",
-      "status": "dead",
-      "gain": "none",
-      "title": "Other free bits of b for xsetseed-research",
-      "summary": "Varying any 14 bits of b other than the top 14 collapses the right branch less.",
-      "details": "Contiguous windows from bits 40-53 (1.03x) up to 49-62 (8.66x) are all worse than the top 14 (16.3x), and a greedy single-bit-swap search never beats 16.5x. Multiplication carries every changed bit upward, so only free bits at the top leave the low bits a probe needs untouched.",
-      "evidence": "Exact distinct-probe counts over random blocks.",
-      "links": [
-        [
-          "Notes",
-          "research/xsetseed-near-optimality.md#which-bits-of-b-are-free"
-        ]
-      ]
-    },
-    {
-      "id": "P1-17",
-      "group": "cheaper",
-      "status": "progress",
-      "gain": "est. up to ~1.2x, if hits dominate",
-      "title": "xsetseed-research at block size 13",
-      "summary": "Smaller blocks cost 1.22x more probes but 0.61x the filter hits; worth it if hit handling dominates GPU time.",
-      "details": "The paper's probe loop uses only about 17-35% of an RTX 4090's issue capacity, so most time may be hit handling or table building. Waiting on an Nsight Compute profile of the paper's kernel; if hits dominate, port to k = 13 (its code is hard-wired to 14-bit tables).",
-      "evidence": "Probe and hit ratios are exact; the GPU cost split is unmeasured.",
-      "links": [
-        [
-          "Notes",
-          "research/xsetseed-near-optimality.md#trading-probes-for-filter-hits"
-        ]
-      ]
-    },
-    {
-      "id": "P1-18",
+      "id": "P1-19",
       "group": "cheaper",
       "status": "open",
-      "gain": "possibly 1.5-3x",
-      "title": "Remove the GPU bottleneck in xsetseed-research",
-      "summary": "Most of the solver's GPU time is outside its tight probe loop; find out where and fix it.",
-      "details": "Needs the same profile as P1-17. If the time is stalls on memory (random L2 lookups for filter hits) rather than useful work, restructuring hit handling could be the biggest remaining gain.",
-      "evidence": "Estimate from the paper's own throughput numbers.",
+      "gain": "est. ~1.5-2x combined",
+      "title": "One GPU kernel combining P1-01, P1-04 and P1-05",
+      "summary": "Stack the coordinate bits, the nearly free lo mixer and kernel tuning in a single kernel.",
+      "details": "Separately they are estimated at 1.17x (average), 1.2-1.3x and 1.1-1.5x. Their effects are independent (fewer candidates, cheaper lo mixer, less overhead per candidate), so together they could approach the ~2x a bounty entry needs. P1-04's top-window enumeration keeps the low seed bits fixed, so it composes with P1-01.",
+      "evidence": "Product of separate estimates; nothing measured on a GPU yet.",
       "links": [
         [
           "Notes",
-          "research/xsetseed-near-optimality.md#hardware-headroom"
+          "research/notes.md#top-window"
         ]
       ]
+    },
+    {
+      "id": "P1-20",
+      "group": "cheaper",
+      "status": "open",
+      "gain": "est. 1.05-1.2x",
+      "title": "Tune for the RTX 5090",
+      "summary": "The bounty allows an RTX 4090 or 5090; the 5090's extra SMs and larger L2 may favour a different launch shape.",
+      "details": "Grid size, threads per block and candidates per thread were set for older cards. Retune on sm_120 and submit whichever card scores better.",
+      "evidence": "",
+      "links": []
     }
   ]
 }

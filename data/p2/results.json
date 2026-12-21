@@ -1,0 +1,14 @@
+{
+  "results": [
+    {
+      "method": "baseline",
+      "name": "baseline (Weyl order)",
+      "status": "correct",
+      "projected_core_seconds": 69501320000.0,
+      "baseline_core_seconds": 69501320000.0,
+      "speedup": 1.0,
+      "score": 64.0,
+      "date": "2026-12-21"
+    }
+  ]
+}

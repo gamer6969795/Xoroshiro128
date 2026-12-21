@@ -1,0 +1,204 @@
+{
+  "groups": [
+    {
+      "id": "measure",
+      "title": "Measure first",
+      "blurb": "Find out where the current best solver spends its GPU time. Everything in 'Use the GPU better' depends on this."
+    },
+    {
+      "id": "gpu",
+      "title": "Use the GPU better",
+      "blurb": "The solver's probe loop uses only about 17-35% of an RTX 4090's instruction capacity; the rest of the time is the opportunity."
+    },
+    {
+      "id": "algo",
+      "title": "Change the algorithm",
+      "blurb": "Reduce the number of probes or filter hits, not just their cost."
+    },
+    {
+      "id": "dead",
+      "title": "Dead ends",
+      "blurb": "Tried, with evidence. Check here before spending GPU time."
+    }
+  ],
+  "branches": [
+    {
+      "id": "P2-01",
+      "group": "measure",
+      "status": "open",
+      "gain": "enables P2-02, P2-03",
+      "title": "Profile xsetseed-research on an RTX 4090",
+      "summary": "Nsight Compute profile: how GPU time splits between the probe loop, filter-hit handling and table building.",
+      "details": "Run ncu --set full on a few chunks of Sightem/xsetseed-research and report time per kernel and the main stall reasons. From the paper's own numbers, about 386 billion probes per second at 15.6 instructions each is only 17-35% of the card's capacity, so most time is somewhere other than the probe arithmetic.",
+      "evidence": "Throughput estimate from the paper's benchmark log.",
+      "links": [
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#hardware-headroom"
+        ]
+      ]
+    },
+    {
+      "id": "P2-02",
+      "group": "algo",
+      "status": "progress",
+      "gain": "est. up to ~1.2x, if hits dominate",
+      "title": "xsetseed-research at block size 13",
+      "summary": "Smaller blocks cost 1.22x more probes but 0.61x the filter hits; worth it if hit handling dominates GPU time.",
+      "details": "The paper's probe loop uses only about 17-35% of an RTX 4090's issue capacity, so most time may be hit handling or table building. Waiting on the profile (P2-01) of the paper's kernel; if hits dominate, port to k = 13 (its code is hard-wired to 14-bit tables).",
+      "evidence": "Probe and hit ratios are exact; the GPU cost split is unmeasured.",
+      "links": [
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#trading-probes-for-filter-hits"
+        ]
+      ]
+    },
+    {
+      "id": "P2-03",
+      "group": "gpu",
+      "status": "open",
+      "gain": "possibly 1.5-3x",
+      "title": "Remove the GPU bottleneck in xsetseed-research",
+      "summary": "Most of the solver's GPU time is outside its tight probe loop; find out where and fix it.",
+      "details": "Needs the profile from P2-01. If the time is stalls on memory (random L2 lookups for filter hits) rather than useful work, restructuring hit handling could be the biggest remaining gain.",
+      "evidence": "Estimate from the paper's own throughput numbers.",
+      "links": [
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#hardware-headroom"
+        ]
+      ]
+    },
+    {
+      "id": "P2-04",
+      "group": "gpu",
+      "status": "open",
+      "gain": "est. 1.05-1.2x",
+      "title": "Retune for the RTX 5090",
+      "summary": "170 SMs and a larger L2 change the best wave size, CTA count and table residency.",
+      "details": "The paper tunes wave_slots = 6 and 126 probe CTAs for the 4090's 128 SMs and 72 MB L2. On sm_120 the double-buffered table can grow and more probe CTAs can run.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P2-05",
+      "group": "gpu",
+      "status": "open",
+      "gain": "unknown, could matter if hits dominate",
+      "title": "Compress the second-stage table",
+      "summary": "Make filter hits cheaper by shrinking the 24 MB heads table so more of it stays close to the cores.",
+      "details": "Each filter hit (about 3.6% of probes) reads heads[key] from L2. A denser encoding, or reorganising so hits from one warp touch nearby entries, lowers the cost of each hit.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P2-06",
+      "group": "algo",
+      "status": "open",
+      "gain": "up to ~2x on probes if it works",
+      "title": "Share right-branch probes between reflected bases",
+      "summary": "The left table is shared by a base and its mirror image; check whether their right-branch probe sets also coincide.",
+      "details": "The paper's reflection maps T to REFLECT - T and reuses one left table for both. If the mirrored base's right probes are the same values (or a fixed transform of them), one probe could be tested against both, halving probe work. Testable on the CPU by comparing probe sets for mirrored pairs.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P2-07",
+      "group": "algo",
+      "status": "open",
+      "gain": "unknown, potentially large",
+      "title": "Reuse probes across blocks",
+      "summary": "Each right-branch state B[0..49] is probed about 2^10 times across the whole search. Find blocks that share probe sets.",
+      "details": "Total probes are about 2^60 but there are only 2^50 possible B[0..49] values. If blocks could be grouped so that several share the same right-branch states, one probe would serve several left tables. Testable on the CPU: measure probe-set overlap between blocks that differ in chosen bits of b.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P2-08",
+      "group": "algo",
+      "status": "open",
+      "gain": "unknown",
+      "title": "A 20th linear check without another B bit",
+      "summary": "An extra check halves filter hits; get one from somewhere other than a wider probe.",
+      "details": "Checks = known D bits - 5 unknown d bits. Narrowing the i6 amortization from 6 to 5 bits should expose one more d bit (one more check) at 2x table-building cost; a 2^20-bit filter needs 128 KB, so it would have to run as a second stage or split across CTAs.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P2-09",
+      "group": "algo",
+      "status": "open",
+      "gain": "unknown",
+      "title": "A third meet-in-the-middle layer",
+      "summary": "Split the right-branch probe itself so that matches are found by sorting instead of enumeration.",
+      "details": "Each block's probes form a product of about 16 rows x 2^10 mid values. If the linear checks could be separated into a row part and a mid part, matches could be found in about 16 + 2^10 work per block instead of their product. The multiply by M2 is the obstacle.",
+      "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P2-20",
+      "group": "dead",
+      "status": "dead",
+      "gain": "none",
+      "title": "Bigger b-space blocks for xsetseed-research",
+      "summary": "Grouping 15 or 16 bits of b instead of 14 gives no extra collapse once the same right-branch bits are required.",
+      "details": "The right-branch collapse depends only on how many low bits of B a probe must know, not on block size: knowing B[0..49] (24 D bits, 19 linear checks) costs about 15.3x at k = 14, 15 and 16 alike. Each bit of B dropped buys about 1.25x fewer probes but loses one linear check, doubling filter hits. k = 14 is the balance point under 64 KB shared memory.",
+      "evidence": "Distinct-probe counts over 400 random blocks per k; table in research/dead-ends.md.",
+      "links": [
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#block-size"
+        ]
+      ]
+    },
+    {
+      "id": "P2-21",
+      "group": "dead",
+      "status": "dead",
+      "gain": "none",
+      "title": "Other free bits of b for xsetseed-research",
+      "summary": "Varying any 14 bits of b other than the top 14 collapses the right branch less.",
+      "details": "Contiguous windows from bits 40-53 (1.03x) up to 49-62 (8.66x) are all worse than the top 14 (16.3x), and a greedy single-bit-swap search never beats 16.5x. Multiplication carries every changed bit upward, so only free bits at the top leave the low bits a probe needs untouched.",
+      "evidence": "Exact distinct-probe counts over random blocks.",
+      "links": [
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#which-bits-of-b-are-free"
+        ]
+      ]
+    },
+    {
+      "id": "P2-22",
+      "group": "dead",
+      "status": "dead",
+      "gain": "none",
+      "title": "Guess seed bits and propagate",
+      "summary": "xoro_brute-style search on xSetSeed degenerates to brute force (2^1.27 nodes per bit, 2^n - 1 nodes at n = 10).",
+      "details": "No linear check can be evaluated until every seed bit is fixed. Grouping in b-space (the current best) avoids this by never guessing seed bits.",
+      "evidence": "Scaling tables in research/dead-ends.md.",
+      "links": [
+        [
+          "Dead ends",
+          "research/dead-ends.md#guess-and-propagate"
+        ]
+      ]
+    },
+    {
+      "id": "P2-23",
+      "group": "dead",
+      "status": "dead",
+      "gain": "none",
+      "title": "General SAT solving",
+      "summary": "CryptoMiniSat on scaled Problem 2 grows about 2^1.2 per bit, worse than brute force.",
+      "details": "0.10 s at n = 12 to 90 s at n = 20, all answers checked against brute force.",
+      "evidence": "research/dead-ends.md#sat",
+      "links": [
+        [
+          "Dead ends",
+          "research/dead-ends.md#sat"
+        ]
+      ]
+    }
+  ]
+}

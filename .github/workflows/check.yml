@@ -3,7 +3,7 @@
 name: Check method
 on:
   pull_request:
-    paths: ["methods/**", "harness/**", "data/**", "research/**", "*.html", "*.js", "*.css", "*.md"]
+    paths: ["methods/**", "harness/**", "p2/**", "data/**", "research/**", "*.html", "*.js", "*.css", "*.md"]
 
 permissions:
   contents: read
@@ -20,24 +20,30 @@ jobs:
         run: |
           git diff --name-only origin/${{ github.base_ref }}...HEAD > changed.txt
           cat changed.txt
-          # Auto-merge only PRs that touch files inside exactly one methods/<name>/ folder
-          # (not the baseline). Anything else needs the maintainer.
-          methods=$(grep -E '^methods/[^/]+/' changed.txt | cut -d/ -f2 | sort -u || true)
-          others=$(grep -vE '^methods/[^/]+/' changed.txt || true)
-          count=$(echo "$methods" | grep -c . || true)
+          # Auto-merge only PRs that touch files inside exactly one method folder
+          # (methods/<name>/ for Problem 1, p2/methods/<name>/ for Problem 2), not a baseline.
+          m1=$(grep -E '^methods/[^/]+/' changed.txt | cut -d/ -f2 | sort -u || true)
+          m2=$(grep -E '^p2/methods/[^/]+/' changed.txt | cut -d/ -f3 | sort -u || true)
+          others=$(grep -vE '^(p2/)?methods/[^/]+/' changed.txt || true)
+          count=$(printf "%s\n%s\n" "$m1" "$m2" | grep -c . || true)
           only=false
-          if [ "$count" = "1" ] && [ -z "$others" ] && [ "$methods" != "baseline" ]; then only=true; fi
-          echo "methods=$(echo $methods)" >> "$GITHUB_OUTPUT"
+          if [ "$count" = "1" ] && [ -z "$others" ] && [ "$m1$m2" != "baseline" ]; then only=true; fi
+          echo "m1=$(echo $m1)" >> "$GITHUB_OUTPUT"
+          echo "m2=$(echo $m2)" >> "$GITHUB_OUTPUT"
+          echo "any=$([ -n "$m1$m2" ] && echo yes)" >> "$GITHUB_OUTPUT"
           echo "only=$only" >> "$GITHUB_OUTPUT"
       - name: Check and score
         id: run
-        if: steps.scope.outputs.methods != ''
+        if: steps.scope.outputs.any == 'yes'
         run: |
-          if python3 harness/run.py ${{ steps.scope.outputs.methods }}; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=false" >> "$GITHUB_OUTPUT"
+          ok=true
+          if [ -n "${{ steps.scope.outputs.m1 }}" ]; then
+            python3 harness/run.py ${{ steps.scope.outputs.m1 }} || ok=false
           fi
+          if [ -n "${{ steps.scope.outputs.m2 }}" ]; then
+            python3 harness/run.py --project p2 ${{ steps.scope.outputs.m2 }} || ok=false
+          fi
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
       - name: Write verdict
         if: always()
         run: |

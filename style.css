@@ -58,3 +58,7 @@ button.chip { border: none; cursor: pointer; font-family: inherit; }
 .keypad { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
 .keypad button.current { outline: 2px solid var(--ink); }
 .keypad .msg { font-size: 12.5px; color: var(--muted); align-self: center; }
+/* project tabs */
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+.tabs a { color: #f3f1ea; text-decoration: none; font-size: 14px; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); }
+.tabs a.on { background: #f3f1ea; color: var(--accent); border-color: #f3f1ea; font-weight: 600; }
