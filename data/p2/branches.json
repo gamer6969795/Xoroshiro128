@@ -1,6 +1,11 @@
 {
   "groups": [
     {
+      "id": "best",
+      "title": "Current best",
+      "blurb": "The method everything else on this board is trying to beat."
+    },
+    {
       "id": "measure",
       "title": "Measure first",
       "blurb": "Find out where the current best solver spends its GPU time. Everything in 'Use the GPU better' depends on this."
@@ -22,6 +27,30 @@
     }
   ],
   "branches": [
+    {
+      "id": "P2-00",
+      "group": "best",
+      "status": "done",
+      "gain": "~16-18x over brute force (score ~59.8-60.0)",
+      "title": "b-space meet-in-the-middle (xsetseed-research)",
+      "summary": "Group seeds by the top 14 bits of the first multiply's output; the other branch collapses ~15x, and 19 linear checks in 64 KB of shared memory reject ~96% of probes in one lookup.",
+      "details": "1) Fold the final xorshift into the constraint matrix. 2) Blocks of 16,384 seeds share the low 50 bits of b = M1 * L30(x); in the right branch (x + golden) they collapse to ~1,070 distinct probes, each giving 24 output bits. 3) The left branch becomes small tables, shared across 64 bases and a reflection symmetry. 4) Gaussian elimination leaves 19 checks for a shared-memory bitset plus 8 second-stage checks; survivors are verified exactly. Exact and complete: every seed belongs to one of 2^22 chunks.",
+      "evidence": "Author's RTX 4090 benchmark: 5,875 GSPS vs 367 GSPS for the brute-force baseline over 256 chunks. Its collapse count (1,069.3 probes per block) matches this board's independent count (1,081).",
+      "links": [
+        [
+          "Code (copy)",
+          "p2/gpu/xsetseed-research"
+        ],
+        [
+          "Original repo",
+          "https://github.com/Sightem/xsetseed-research"
+        ],
+        [
+          "Summary",
+          "research/xsetseed-near-optimality.md"
+        ]
+      ]
+    },
     {
       "id": "P2-01",
       "group": "measure",

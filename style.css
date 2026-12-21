@@ -62,3 +62,5 @@ button.chip { border: none; cursor: pointer; font-family: inherit; }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
 .tabs a { color: #f3f1ea; text-decoration: none; font-size: 14px; padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); }
 .tabs a.on { background: #f3f1ea; color: var(--accent); border-color: #f3f1ea; font-weight: 600; }
+tr.external td { background: #fbf7ec; }
+tr.external .muted { font-size: 12.5px; margin-top: 2px; }

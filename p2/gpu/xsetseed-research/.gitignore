@@ -1,0 +1,5 @@
+xsetseed_solve
+xsetseed_kernel.ptx
+*.cubin
+*.o
+__pycache__/

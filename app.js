@@ -9,7 +9,7 @@ function esc(s) {
   return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 function linkHref(path) {
-  return /^https?:/.test(path) ? path : `${REPO}/blob/main/${path}`;
+  return /^https?:/.test(path) ? path : `${REPO}/${/\.[a-z]+(#.*)?$/.test(path) ? "blob" : "tree"}/main/${path}`;
 }
 
 /* ---------- maintainer token (kept only in this browser) ---------- */
@@ -190,8 +190,9 @@ async function main() {
     const res = await (await fetch(PROJ.results, { cache: "no-store" })).json();
     const body = document.querySelector("#scores tbody");
     for (const r of res.results) {
-      body.insertAdjacentHTML("beforeend", `<tr>
-        <td><a href="${REPO}/tree/main/${PROJ.methods}/${encodeURIComponent(r.method)}">${esc(r.name || r.method)}</a></td>
+      const href = r.url || `${REPO}/tree/main/${PROJ.methods}/${encodeURIComponent(r.method)}`;
+      body.insertAdjacentHTML("beforeend", `<tr${r.external ? ' class="external"' : ""}>
+        <td><a href="${esc(href)}">${esc(r.name || r.method)}</a>${r.note ? `<div class="muted">${esc(r.note)}</div>` : ""}</td>
         <td class="num">${r.speedup.toFixed(2)}×</td>
         <td class="num">${r.score.toFixed(2)}</td>
         <td class="num">${esc(r.date || "")}</td></tr>`);

@@ -1,6 +1,17 @@
 {
   "results": [
     {
+      "method": "xsetseed-research",
+      "name": "xsetseed-research (Sightem), RTX 4090, reported",
+      "status": "correct",
+      "external": true,
+      "url": "https://github.com/gamer6969795/Xoroshiro128/tree/main/p2/gpu/xsetseed-research",
+      "speedup": 16.0,
+      "score": 60.0,
+      "date": "2026-12-21",
+      "note": "Author's GPU measurement (5,875 GSPS vs 367 GSPS baseline, 256 chunks), not run by this site's CPU harness."
+    },
+    {
       "method": "baseline",
       "name": "baseline (Weyl order)",
       "status": "correct",
