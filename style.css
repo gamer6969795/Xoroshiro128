@@ -81,3 +81,11 @@ tr.external .muted { font-size: 12.5px; margin-top: 2px; }
 .admin-head button { border: none; background: none; font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px; }
 .topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .edit-link { color: #f3f1ea !important; font-size: 13px; opacity: .85; padding-top: 6px; white-space: nowrap; }
+
+/* GPU results */
+#gpu-table tr.best td { font-weight: 600; }
+.trick { border-left: 3px solid currentColor; padding: 0.2em 0 0.2em 0.9em; margin: 0.9em 0; }
+.trick h4 { margin: 0 0 0.3em; font-size: 1em; }
+.trick .gain { font-weight: 400; opacity: 0.75; margin-left: 0.4em; }
+.trick .muted { font-weight: 400; margin-left: 0.4em; font-size: 0.9em; }
+.trick p { margin: 0; }

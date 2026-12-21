@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Xoroshiro128 · seedfinding problems</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header>
@@ -27,6 +27,15 @@
     <h2>Scoreboard</h2>
     <p class="muted">Measured automatically on GitHub's CPUs against a CPU port of the bounty baseline. The official bounty score is measured on GPUs, so treat this as a correctness check and a rough guide.</p>
     <table id="scores"><thead><tr><th>Method</th><th>Speedup</th><th>Score</th><th>Date</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section id="gpu" hidden>
+    <h2>GPU results</h2>
+    <p class="muted" id="gpu-meta"></p>
+    <table id="gpu-table"><thead><tr><th>Kernel</th><th>G candidates/s</th><th>vs plain</th></tr></thead><tbody></tbody></table>
+    <p id="gpu-total"></p>
+    <h3>New tricks found <span id="gpu-date"></span></h3>
+    <div id="gpu-tricks"></div>
   </section>
 
   <section id="methods">
@@ -72,6 +81,6 @@
     </div>
   </div>
 </footer>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

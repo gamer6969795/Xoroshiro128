@@ -284,6 +284,18 @@ async function main() {
   renderFilters();
   renderBranches();
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  if (PROJ.gpu) try {
+    const g = await (await fetch(PROJ.gpu, { cache: "no-store" })).json();
+    setText("gpu-meta", `${esc(g.gpu)}, ${esc(g.date)}. ${esc(g.note)}`);
+    document.querySelector("#gpu-table tbody").innerHTML = g.kernels.map(k => `<tr${k.best ? ' class="best"' : ""}>
+      <td><a href="${esc(REPO + "/blob/main/" + k.file)}">${esc(k.name)}</a></td>
+      <td class="num">${k.rate.toFixed(2)}</td><td class="num">${k.speedup.toFixed(3)}×</td></tr>`).join("");
+    setText("gpu-total", `<strong>${esc(g.total)}</strong>`);
+    setText("gpu-date", `(${esc(g.date)})`);
+    setText("gpu-tricks", g.tricks.map(t => `<div class="trick"><h4>${esc(t.title)} <span class="gain">${esc(t.gain)}</span>
+      <a class="muted" href="#${esc(t.branch)}">${esc(t.branch)}</a></h4><p>${esc(t.text)}</p></div>`).join(""));
+    document.getElementById("gpu").hidden = false;
+  } catch (e) { /* no GPU results */ }
   try {
     const res = await (await fetch(PROJ.results, { cache: "no-store" })).json();
     const body = document.querySelector("#scores tbody");
