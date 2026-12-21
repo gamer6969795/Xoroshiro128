@@ -159,6 +159,10 @@
         [
           "xsetseed-research",
           "https://github.com/Sightem/xsetseed-research"
+        ],
+        [
+          "Near-optimality notes",
+          "research/xsetseed-near-optimality.md"
         ]
       ]
     },
@@ -227,8 +231,56 @@
       "evidence": "Distinct-probe counts over 400 random blocks per k; table in research/dead-ends.md.",
       "links": [
         [
-          "Dead ends",
-          "research/dead-ends.md#bigger-b-space-blocks"
+          "Notes",
+          "research/xsetseed-near-optimality.md#block-size"
+        ]
+      ]
+    },
+    {
+      "id": "P1-16",
+      "group": "algebra",
+      "status": "dead",
+      "gain": "none",
+      "title": "Other free bits of b for xsetseed-research",
+      "summary": "Varying any 14 bits of b other than the top 14 collapses the right branch less.",
+      "details": "Contiguous windows from bits 40-53 (1.03x) up to 49-62 (8.66x) are all worse than the top 14 (16.3x), and a greedy single-bit-swap search never beats 16.5x. Multiplication carries every changed bit upward, so only free bits at the top leave the low bits a probe needs untouched.",
+      "evidence": "Exact distinct-probe counts over random blocks.",
+      "links": [
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#which-bits-of-b-are-free"
+        ]
+      ]
+    },
+    {
+      "id": "P1-17",
+      "group": "cheaper",
+      "status": "progress",
+      "gain": "est. up to ~1.2x, if hits dominate",
+      "title": "xsetseed-research at block size 13",
+      "summary": "Smaller blocks cost 1.22x more probes but 0.61x the filter hits; worth it if hit handling dominates GPU time.",
+      "details": "The paper's probe loop uses only about 17-35% of an RTX 4090's issue capacity, so most time may be hit handling or table building. Waiting on an Nsight Compute profile of the paper's kernel; if hits dominate, port to k = 13 (its code is hard-wired to 14-bit tables).",
+      "evidence": "Probe and hit ratios are exact; the GPU cost split is unmeasured.",
+      "links": [
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#trading-probes-for-filter-hits"
+        ]
+      ]
+    },
+    {
+      "id": "P1-18",
+      "group": "cheaper",
+      "status": "open",
+      "gain": "possibly 1.5-3x",
+      "title": "Remove the GPU bottleneck in xsetseed-research",
+      "summary": "Most of the solver's GPU time is outside its tight probe loop; find out where and fix it.",
+      "details": "Needs the same profile as P1-17. If the time is stalls on memory (random L2 lookups for filter hits) rather than useful work, restructuring hit handling could be the biggest remaining gain.",
+      "evidence": "Estimate from the paper's own throughput numbers.",
+      "links": [
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#hardware-headroom"
         ]
       ]
     }
