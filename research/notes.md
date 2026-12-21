@@ -11,7 +11,9 @@ Write the mixer input as t (= seed XOR silver) and u = t ^ (t >> 30). Enumerate 
 3. v = w ^ (w >> 27) then differs from a fixed value only in two windows: bits 64-m .. 63 (equal to wt) and bits 37-m .. 36 (equal to c2 ^ wt, where c2 is fixed).
 4. So y = v * B = K + ((wt * B) << (64-m)) + (((c2 ^ wt) * B) << (37-m)) mod 2^64, with K computed once per block. The first term needs only (wt * B) mod 2^m (one 32-bit multiply); the second needs the low 27 + m bits of a small product.
 
-Result: the `lo` mixer costs about 5 operations instead of about 20. The `hi` mixer (input t + golden) still changes in most bits, because carries from the low window spread upward, so it needs a full evaluation.
+Estimated result: the `lo` mixer costs about 5 operations instead of about 20.
+
+**Measured (methods/top-window):** correct on 300 planted seeds, but only 1.164x vs baseline against 1.139x for coord-bits alone on the CPU harness. The estimate above was too optimistic: the second term needs the low 47 bits of a 20-bit x 64-bit product, so the per-candidate cost on a GPU is about the same as a normal mixer call (~22 vs ~18 instructions). The `hi` mixer (input t + golden) still changes in most bits, because carries from the low window spread upward, so it needs a full evaluation.
 
 The channel's original observation is the case m = 1: flipping seed bits {63, 33, 3} flips only bit 63 of w, and leaves the low 36 bits of y unchanged (checked on 100,000 inputs).
 

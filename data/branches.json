@@ -73,13 +73,17 @@
     {
       "id": "P1-04",
       "group": "cheaper",
-      "status": "open",
-      "gain": "est. 1.2-1.3x",
+      "status": "done",
+      "gain": "~1.02x over P1-01 on CPU; probably none on GPU",
       "title": "Nearly free first mixer by top-window enumeration",
-      "summary": "Enumerate seeds so only the top bits after the first xorshift change; the lo mixer then needs two small multiplies instead of two 64-bit ones.",
-      "details": "Generalizes the channel's {63, 33, 3} bit-flip observation: flipping those seed bits changes only bit 63 after the first multiply, and leaves the low 36 bits of the second product unchanged (verified on 100,000 inputs). Varying the top m bits of u = t ^ (t >> 30) (m <= 27, bits 60-63 fixed) keeps the low 5 seed bits fixed, so it is compatible with P1-01. The hi mixer still needs a full evaluation. Estimated ~5 ops instead of ~20 for one mixer; the Xoroshiro steps then dominate.",
-      "evidence": "Op-count estimate only; needs an implementation and a benchmark.",
+      "summary": "Implemented (methods/top-window): correct, but the lo mixer only gets slightly cheaper.",
+      "details": "Candidates are enumerated in blocks that differ only in u bits 44-59, so w = u*A becomes one add per step and the low seed bits from P1-01 stay fixed. But v then changes in two windows, and the lower one still needs a 20-bit x 64-bit multiply, so y can't be made free. GPU instruction estimate: ~22 per candidate vs ~18 for a normal mixer call. The hi mixer, Xoroshiro steps and check dominate anyway.",
+      "evidence": "CPU harness: 1.164x vs baseline, against 1.139x for coord-bits alone (same run). Correct on 300 planted seeds.",
       "links": [
+        [
+          "Method code",
+          "methods/top-window/method.c"
+        ],
         [
           "Notes",
           "research/notes.md#top-window"
@@ -224,11 +228,11 @@
       "id": "P1-19",
       "group": "cheaper",
       "status": "open",
-      "gain": "est. ~1.5-2x combined",
+      "gain": "est. ~1.2-1.4x on GPU",
       "title": "One GPU kernel combining P1-01, P1-04 and P1-05",
       "summary": "Stack the coordinate bits, the nearly free lo mixer and kernel tuning in a single kernel.",
-      "details": "Separately they are estimated at 1.17x (average), 1.2-1.3x and 1.1-1.5x. Their effects are independent (fewer candidates, cheaper lo mixer, less overhead per candidate), so together they could approach the ~2x a bounty entry needs. P1-04's top-window enumeration keeps the low seed bits fixed, so it composes with P1-01.",
-      "evidence": "Product of separate estimates; nothing measured on a GPU yet.",
+      "details": "P1-04 turned out to add almost nothing (see its card), so a combined kernel is mainly P1-01 (1.15x on random coordinates) plus whatever GPU tuning (P1-05) gives. Realistic total ~1.2-1.4x, short of the ~2x a bounty entry needs.",
+      "evidence": "P1-01 and P1-04 measured on the CPU harness; P1-05 unmeasured.",
       "links": [
         [
           "Notes",
