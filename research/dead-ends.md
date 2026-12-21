@@ -43,7 +43,21 @@ On scaled Problem 2 (median of 4 instances, all checked against brute force):
 
 About 2^1.27 per bit, worse than brute force. Every 10-bit instance took exactly 1,023 = 2^10 - 1 nodes: a complete binary tree with no pruning.
 
-**Why.** Apart from the final xorshift (linear, folded into the constraints), only 12 of the 128 mixer output bits depend on fewer than all 64 seed bits, and the best still depends on 56. In 200 random constraint matrices, no nonzero combination of the 64 constraints avoids the 116 full-support bits. So no constraint can be checked until the whole seed is fixed, whatever the guess order.
+**Why.** Apart from the final xorshift (linear, folded into the constraints), only 12 of the 128 mixer output bits depend on fewer than all 64 seed bits, and the best still depends on 56. In 200 random constraint matrices, no nonzero combination of the 64 constraints avoids the 116 full-support bits. So when the search branches on seed bits, no constraint can be checked until the whole seed is fixed, whatever the guess order.
+
+**Scope.** This rules out guessing seed bits, not working in intermediate values. [Sightem/xsetseed-research](https://github.com/Sightem/xsetseed-research) groups seeds by the top 14 bits of b (the first multiply's output), where the other branch collapses about 15x, and reaches about 16-18x over brute force on Problem 2.
+
+## Bigger b-space blocks
+
+Tried as an improvement to xsetseed-research: group 15 or 16 bits of b instead of 14. Distinct right-branch probe states per block (400 random blocks each; a probe knowing B[0..j-1] knows D[0..j-28] plus one parity bit):
+
+| Bits of B known | k = 14 | k = 15 | k = 16 |
+| --- | --- | --- | --- |
+| B[0..48] | 15.2x | 19.0x | 19.0x |
+| B[0..49] (19 checks, their choice) | 15.2x | 15.3x | 15.3x |
+| B[0..50] | 12.4x | 12.4x | 12.3x |
+
+The collapse depends on the required bits, not on k. At k = 14 the count (1,081 per block) matches their exact 1,069.3. Dropping one bit of B buys about 1.25x fewer probes but loses one linear check, which doubles filter hits; k = 14 with B[0..49] is the balance point under 64 KB of shared memory.
 
 ## Making a proof of impossibility
 
