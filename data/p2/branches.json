@@ -68,22 +68,6 @@
       ]
     },
     {
-      "id": "P2-02",
-      "group": "algo",
-      "status": "progress",
-      "gain": "est. up to ~1.2x, if hits dominate",
-      "title": "xsetseed-research at block size 13",
-      "summary": "Smaller blocks cost 1.22x more probes but 0.61x the filter hits; worth it if hit handling dominates GPU time.",
-      "details": "The paper's probe loop uses only about 17-35% of an RTX 4090's issue capacity, so most time may be hit handling or table building. Waiting on the profile (P2-01) of the paper's kernel; if hits dominate, port to k = 13 (its code is hard-wired to 14-bit tables).",
-      "evidence": "Probe and hit ratios are exact; the GPU cost split is unmeasured.",
-      "links": [
-        [
-          "Notes",
-          "research/xsetseed-near-optimality.md#trading-probes-for-filter-hits"
-        ]
-      ]
-    },
-    {
       "id": "P2-03",
       "group": "gpu",
       "status": "open",
@@ -122,28 +106,6 @@
       "links": []
     },
     {
-      "id": "P2-06",
-      "group": "algo",
-      "status": "open",
-      "gain": "up to ~2x on probes if it works",
-      "title": "Share right-branch probes between reflected bases",
-      "summary": "The left table is shared by a base and its mirror image; check whether their right-branch probe sets also coincide.",
-      "details": "The paper's reflection maps T to REFLECT - T and reuses one left table for both. If the mirrored base's right probes are the same values (or a fixed transform of them), one probe could be tested against both, halving probe work. Testable on the CPU by comparing probe sets for mirrored pairs.",
-      "evidence": "",
-      "links": []
-    },
-    {
-      "id": "P2-07",
-      "group": "algo",
-      "status": "open",
-      "gain": "unknown, potentially large",
-      "title": "Reuse probes across blocks",
-      "summary": "Each right-branch state B[0..49] is probed about 2^10 times across the whole search. Find blocks that share probe sets.",
-      "details": "Total probes are about 2^60 but there are only 2^50 possible B[0..49] values. If blocks could be grouped so that several share the same right-branch states, one probe would serve several left tables. Testable on the CPU: measure probe-set overlap between blocks that differ in chosen bits of b.",
-      "evidence": "",
-      "links": []
-    },
-    {
       "id": "P2-08",
       "group": "algo",
       "status": "open",
@@ -163,6 +125,60 @@
       "summary": "Split the right-branch probe itself so that matches are found by sorting instead of enumeration.",
       "details": "Each block's probes form a product of about 16 rows x 2^10 mid values. If the linear checks could be separated into a row part and a mid part, matches could be found in about 16 + 2^10 work per block instead of their product. The multiply by M2 is the obstacle.",
       "evidence": "",
+      "links": []
+    },
+    {
+      "id": "P2-10",
+      "group": "algo",
+      "status": "open",
+      "gain": "~1.05-1.15x, only if probes take >80% of time",
+      "title": "Bigger blocks with narrower amortization",
+      "summary": "The mirror of P2-02: k = 15 with a 5-bit i6 keeps 19 checks, cutting probes to 0.80x at 1.59x filter hits and 2x table building.",
+      "details": "P2-02's failure means probes dominate. Then trading probes for hits might pay: time ~ 0.80p + 1.59(1-p) plus extra table building. Break-even is around p = 0.75-0.8; at p = 0.9 it would be about 1.14x faster. Needs the measured probe share first (P2-01) and confirmation that a 5-bit i6 really exposes one more d bit.",
+      "evidence": "Probe and hit ratios exact (research/xsetseed-near-optimality.md); time share unmeasured.",
+      "links": [
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#trading-probes-for-filter-hits"
+        ]
+      ]
+    },
+    {
+      "id": "P2-02",
+      "group": "dead",
+      "status": "dead",
+      "gain": "est. up to ~1.2x, if hits dominate",
+      "title": "xsetseed-research at block size 13",
+      "summary": "Tested: smaller blocks did not pay off, so filter hits are not the main cost. Probe work dominates.",
+      "details": "The paper's probe loop uses only about 17-35% of an RTX 4090's issue capacity, so most time may be hit handling or table building. Waiting on the profile (P2-01) of the paper's kernel; if hits dominate, port to k = 13 (its code is hard-wired to 14-bit tables).",
+      "evidence": "Reported as failed by the maintainer (2026-12-21). If k = 13 is slower, probes take at least ~64% of GPU time (1.22p + 0.61(1-p) > 1).",
+      "links": [
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#trading-probes-for-filter-hits"
+        ]
+      ]
+    },
+    {
+      "id": "P2-06",
+      "group": "dead",
+      "status": "dead",
+      "gain": "up to ~2x on probes if it works",
+      "title": "Share right-branch probes between reflected bases",
+      "summary": "Mirrored bases share a left table but not right-branch probes.",
+      "details": "The reflection T -> REFLECT - T is a symmetry of the left branch's T value only. Two buckets with mirrored T are unrelated sets of seeds (different low bits of b), and unrelated blocks share essentially no probes (see P2-07). The 64 blocks sharing a left table through i6 = b[31..36] also share none: single-bit flips of bits 31-36 gave 0 overlap.",
+      "evidence": "Exact probe-set overlap: 0.000 for every single-bit flip of b0 (bits 0-49) over 30 blocks each.",
+      "links": []
+    },
+    {
+      "id": "P2-07",
+      "group": "dead",
+      "status": "dead",
+      "gain": "unknown, potentially large",
+      "title": "Reuse probes across blocks",
+      "summary": "Each probe state is needed ~2^10 times, but by scattered blocks: neighbouring blocks share no probes.",
+      "details": "A block's seeds form a coset x0 + W of a 14-dimensional space W, and two seeds need the same probe exactly when their right-branch values differ by a vector of W. Inside a block the free bits cancel by design; between blocks a shared probe needs an accidental carry coincidence, so the ~2^10 blocks needing a given probe have no structure to group them by.",
+      "evidence": "Probe-set overlap 0.000 for all single-bit flips of b0 (bits 0-49) and for shifts b0 + 2^j (j = 0, 7, ..., 49), 30 blocks each.",
       "links": []
     },
     {
