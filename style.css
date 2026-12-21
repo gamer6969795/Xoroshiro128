@@ -72,3 +72,12 @@ tr.external .muted { font-size: 12.5px; margin-top: 2px; }
 .editform textarea { min-height: 70px; resize: vertical; }
 .editform .row { display: flex; gap: 6px; align-items: center; }
 .editform button { font: inherit; font-size: 13.5px; padding: 5px 11px; border-radius: 6px; border: 1px solid var(--line); background: #f4f2ec; cursor: pointer; }
+/* maintainer panel as a floating box, visible wherever you are on the page */
+#admin { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: min(420px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px); overflow: auto; box-shadow: 0 10px 30px rgba(0,0,0,.18); color: var(--ink); font-size: 14px; }
+#admin[hidden] { display: none; }
+#admin input { width: 100%; }
+.admin-head { display: flex; justify-content: space-between; align-items: center; }
+.admin-head button { border: none; background: none; font-size: 20px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.edit-link { color: #f3f1ea !important; font-size: 13px; opacity: .85; padding-top: 6px; white-space: nowrap; }

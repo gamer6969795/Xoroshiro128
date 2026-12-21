@@ -157,7 +157,14 @@ function setupAdmin() {
     try { state.data = JSON.parse((await getFile(PROJ.branches)).text); } catch (e) {}
     renderFilters(); renderBranches();
   };
-  $("admin-toggle").onclick = e => { e.preventDefault(); panel.hidden = !panel.hidden; if (!panel.hidden) show(); };
+  const toggle = e => {
+    e.preventDefault();
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) show().then(() => panel.querySelector("input:not([type=hidden]):not([hidden])")?.focus());
+  };
+  $("admin-toggle").onclick = toggle;
+  $("admin-toggle-top").onclick = toggle;
+  $("admin-close").onclick = () => { panel.hidden = true; };
 
   $("admin-unlock-btn").onclick = async () => {
     const code = $("admin-code").value;

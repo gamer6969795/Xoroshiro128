@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Xoroshiro128 · seedfinding problems</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header>
   <div class="wrap">
-    <nav class="tabs" id="tabs"></nav>
+    <div class="topbar"><nav class="tabs" id="tabs"></nav><a href="#" class="edit-link" id="admin-toggle-top">Maintainer</a></div>
     <p class="kicker" id="kicker"></p>
     <h1 id="title"></h1>
     <p class="lead"><span id="lead"></span> This board tracks every method being tried, checks submitted code automatically, and keeps a scoreboard.</p>
@@ -49,6 +49,7 @@
 
 <footer class="wrap muted">Not affiliated with Mojang, Microsoft or Minecraft@Home. Data: <a href="data/projects.json">projects.json</a> · <a href="#" id="admin-toggle">Maintainer</a>
   <div id="admin" hidden>
+    <div class="admin-head"><strong>Maintainer</strong><button id="admin-close" title="Close">×</button></div>
     <p id="admin-state"></p>
     <div id="admin-unlock" hidden>
       <input type="password" id="admin-code" placeholder="Access code" autocomplete="off">
@@ -71,6 +72,6 @@
     </div>
   </div>
 </footer>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
