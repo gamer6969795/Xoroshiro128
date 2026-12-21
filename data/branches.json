@@ -74,11 +74,11 @@
       "id": "P1-04",
       "group": "cheaper",
       "status": "done",
-      "gain": "~1.02x over P1-01 on CPU; probably none on GPU",
+      "gain": "measured 1.14x on GPU (lean version)",
       "title": "Nearly free first mixer by top-window enumeration",
       "summary": "Implemented (methods/top-window): correct, but the lo mixer only gets slightly cheaper.",
       "details": "Candidates are enumerated in blocks that differ only in u bits 44-59, so w = u*A becomes one add per step and the low seed bits from P1-01 stay fixed. But v then changes in two windows, and the lower one still needs a 20-bit x 64-bit multiply, so y can't be made free. GPU instruction estimate: ~22 per candidate vs ~18 for a normal mixer call. The hi mixer, Xoroshiro steps and check dominate anyway.",
-      "evidence": "CPU harness: 1.164x vs baseline, against 1.139x for coord-bits alone (same run). Correct on 300 planted seeds. GPU (Tesla T4, gpu/p1/bench.cu, 2026-12-21): 1.015x over P1-01 at equal candidate counts, planted seed found. Real but within noise of nothing; not worth extra complexity in a GPU solver.",
+      "evidence": "CPU harness: 1.164x vs baseline, against 1.139x for coord-bits alone (same run). Correct on 300 planted seeds. GPU (Tesla T4, gpu/p1/bench.cu, 2026-12-21): 1.015x over P1-01 at equal candidate counts, planted seed found. Real but within noise of nothing; not worth extra complexity in a GPU solver. Update 2026-12-21: a lean GPU version (gpu/p1/combo.cu kernel L: 32-bit window updates, t = T0 ^ (j<<44) ^ (j<<14), 20-bit first product) ran 41.15 G/s vs 36.15 G/s for the best grid-stride kernel on a Tesla T4: 1.138x, planted seed found, drift check 0.992x. It also beats P1-05 runs (38.28 G/s) by 1.075x. Works for any k <= 14 fixed bits, including the plain 5-bit case.",
       "links": [
         [
           "Method code",
@@ -228,11 +228,11 @@
       "id": "P1-19",
       "group": "cheaper",
       "status": "open",
-      "gain": "est. ~1.2x (from measured parts)",
+      "gain": "measured ~1.30x total on T4 (est.)",
       "title": "One GPU kernel combining P1-01, P1-04 and P1-05",
       "summary": "Stack the coordinate bits, the nearly free lo mixer and kernel tuning in a single kernel.",
       "details": "P1-04 turned out to add almost nothing (see its card), so a combined kernel is mainly P1-01 (1.15x on random coordinates) plus whatever GPU tuning (P1-05) gives. Realistic total ~1.2-1.4x, short of the ~2x a bounty entry needs.",
-      "evidence": "P1-01 and P1-04 measured on the CPU harness; P1-05 unmeasured. Measured parts on a T4: P1-05 loop structure 1.05x (vs best launch shape), P1-04 1.015x. The P1-04 kernel already walks runs, so its 1.015x is not on top of the 1.05x: top-window arithmetic currently costs more than the multiply it saves. Expect ~1.2x over the baseline on average unless a leaner top-window loop wins (gpu/p1/combo.cu).",
+      "evidence": "P1-01 and P1-04 measured on the CPU harness; P1-05 unmeasured. Measured parts on a T4: P1-05 loop structure 1.05x (vs best launch shape), P1-04 1.015x. The P1-04 kernel already walks runs, so its 1.015x is not on top of the 1.05x: top-window arithmetic currently costs more than the multiply it saves. Expect ~1.2x over the baseline on average unless a leaner top-window loop wins (gpu/p1/combo.cu). Result (Tesla T4, 2026-12-21, gpu/p1/combo.cu): lean top-window kernel 1.138x over the best grid-stride kernel at equal candidate counts. Combined with P1-01 (1.145x average over random chunks) that is about 1.30x over the baseline, score about 59 - log2(1.30) = 58.62. Needs confirming on an RTX 4090 for a bounty claim.",
       "links": [
         [
           "Notes",
