@@ -94,11 +94,11 @@
       "id": "P1-05",
       "group": "cheaper",
       "status": "open",
-      "gain": "est. 1.1-1.5x",
+      "gain": "measured 1.07x on T4",
       "title": "GPU kernel engineering",
       "summary": "Grid-stride loops, 32-bit index arithmetic, fewer registers, cheaper 32-bit early check.",
       "details": "The baseline kernel checks one candidate per thread and does its index arithmetic in 64-bit. Classic tuning, no new math. Needs someone with an RTX 4090/5090 to benchmark; the CPU harness here only checks correctness.",
-      "evidence": "2026-12-21: the P1-01 kernel runs ~75 PTX ops (mostly 64-bit) per candidate and reached 35.5 G candidates/s on a T4, close to the T4 integer issue limit, so it looks compute-bound. gpu/p1/sweep.cu tests 9 launch shapes and 3 loop structures on the same 2^31 candidates; if all rows match within a few %, launch tuning cannot help and only fewer instructions per candidate can.",
+      "evidence": "2026-12-21: the P1-01 kernel runs ~75 PTX ops (mostly 64-bit) per candidate and reached 35.5 G candidates/s on a T4, close to the T4 integer issue limit, so it looks compute-bound. gpu/p1/sweep.cu tests 9 launch shapes and 3 loop structures on the same 2^31 candidates; if all rows match within a few %, launch tuning cannot help and only fewer instructions per candidate can. Result (Tesla T4, 2026-12-21): launch shape is flat (35.5-36.1 G/s for 2-32 blocks/SM and 256-512 threads; only 2x128 is slower). Walking consecutive candidates per thread with a one-add seed step and a 32-bit counter gives 37.98 G/s vs 35.49 G/s default: 1.07x, planted seed found in every row. The kernel is otherwise compute-bound.",
       "links": []
     },
     {
@@ -228,11 +228,11 @@
       "id": "P1-19",
       "group": "cheaper",
       "status": "open",
-      "gain": "est. ~1.2-1.4x on GPU",
+      "gain": "est. ~1.25x (from measured parts)",
       "title": "One GPU kernel combining P1-01, P1-04 and P1-05",
       "summary": "Stack the coordinate bits, the nearly free lo mixer and kernel tuning in a single kernel.",
       "details": "P1-04 turned out to add almost nothing (see its card), so a combined kernel is mainly P1-01 (1.15x on random coordinates) plus whatever GPU tuning (P1-05) gives. Realistic total ~1.2-1.4x, short of the ~2x a bounty entry needs.",
-      "evidence": "P1-01 and P1-04 measured on the CPU harness; P1-05 unmeasured.",
+      "evidence": "P1-01 and P1-04 measured on the CPU harness; P1-05 unmeasured. Measured parts on a T4: P1-05 loop structure 1.07x, P1-04 1.015x, so the combined kernel should give about 1.15 x 1.07 x 1.015 = ~1.25x over the baseline on average, not 1.2-1.4x.",
       "links": [
         [
           "Notes",
@@ -248,7 +248,7 @@
       "title": "Tune for the RTX 5090",
       "summary": "The bounty allows an RTX 4090 or 5090; the 5090's extra SMs and larger L2 may favour a different launch shape.",
       "details": "Grid size, threads per block and candidates per thread were set for older cards. Retune on sm_120 and submit whichever card scores better.",
-      "evidence": "2026-12-21: if gpu/p1/sweep.cu shows the kernel is compute-bound on a T4, the same is likely on a 5090 and this branch has little room.",
+      "evidence": "2026-12-21: if gpu/p1/sweep.cu shows the kernel is compute-bound on a T4, the same is likely on a 5090 and this branch has little room. T4 sweep confirmed launch shape barely matters (within ~1%), so retuning for the 5090 likely gains little.",
       "links": []
     }
   ]
