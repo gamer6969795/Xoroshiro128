@@ -49,3 +49,11 @@ Every row searches the same 2^31 candidates and must say `found`. If all rows ar
 ```
 
 Compares grid-stride (A), P1-05 runs (B), P1-04 top-window (T) and a lean top-window (L) on identical work. Every row must say `found`; the last row repeats the first to show timing drift.
+
+## Everything together (end-to-end)
+
+```
+!nvcc -O3 -arch=sm_75 -o final final.cu && ./final
+```
+
+Combined solver = P1-01 coordinate bits + P1-04 lean top-window + P1-05 runs (k > 14 falls back to runs). One row per kind of chunk (j = shared factors of 2 in the coordinates); each row times baseline and combined on the same fraction of their search spaces and must say `found`. The last line averages over random chunks the way a bounty test set of random coordinates would, and gives the score.
