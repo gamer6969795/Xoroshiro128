@@ -33,3 +33,11 @@ Other cases: `./bench <log2_range> <decorationSeed> <chunkX> <chunkZ>` (decorati
 
 - A per-chunk speedup is not the bounty score. Averaged over random chunk coordinates the trick gives about 1.15× (odd coordinates gain nothing).
 - A T4 is an older card. Use it for correctness and rough ratios; bounty claims need an RTX 4090.
+
+## P1-05 sweep: is the kernel compute-bound?
+
+```
+!nvcc -O3 -arch=sm_75 -o sweep sweep.cu && ./sweep
+```
+
+Every row searches the same 2^31 candidates and must say `found`. If all rows are within a few % of each other, launch shape and loop structure don't matter, and only cutting instructions per candidate can speed up Problem 1.

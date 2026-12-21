@@ -98,18 +98,18 @@
       "title": "GPU kernel engineering",
       "summary": "Grid-stride loops, 32-bit index arithmetic, fewer registers, cheaper 32-bit early check.",
       "details": "The baseline kernel checks one candidate per thread and does its index arithmetic in 64-bit. Classic tuning, no new math. Needs someone with an RTX 4090/5090 to benchmark; the CPU harness here only checks correctness.",
-      "evidence": "",
+      "evidence": "2026-12-21: the P1-01 kernel runs ~75 PTX ops (mostly 64-bit) per candidate and reached 35.5 G candidates/s on a T4, close to the T4 integer issue limit, so it looks compute-bound. gpu/p1/sweep.cu tests 9 launch shapes and 3 loop structures on the same 2^31 candidates; if all rows match within a few %, launch tuning cannot help and only fewer instructions per candidate can.",
       "links": []
     },
     {
       "id": "P1-06",
       "group": "cheaper",
-      "status": "open",
+      "status": "dead",
       "gain": "small",
       "title": "Skip unneeded Xoroshiro work",
       "summary": "The early check only needs the top halves of outputs 2 and 4; compute only what those need.",
       "details": "Outputs 1 and 3 aren't needed for the 32-bit test. Check which state words and rotations can be skipped or fused.",
-      "evidence": "",
+      "evidence": "2026-12-21: already done by the compiler. The P1-01 kernel PTX (gpu/p1/bench.cu, sm_75) computes the output scrambler only twice (outputs 2 and 4); outputs 1 and 3 are eliminated as dead code. The three state updates that remain are required.",
       "links": []
     },
     {
@@ -131,12 +131,12 @@
     {
       "id": "P1-08",
       "group": "reuse",
-      "status": "open",
+      "status": "dead",
       "gain": "est. ~1.05x",
       "title": "Additive multiply via Gray-code order",
       "summary": "Flip one bit of u per step so the first multiply of one mixer becomes an add.",
       "details": "Saves one of four 64-bit multiplies. Mostly subsumed by P1-04, which removes two.",
-      "evidence": "",
+      "evidence": "2026-12-21: subsumed by P1-04, which removes more of the same mixer (both multiplies, not just the first) and measured only 1.015x over P1-01 on a Tesla T4. Gray-code order saves strictly less.",
       "links": []
     },
     {
@@ -248,7 +248,7 @@
       "title": "Tune for the RTX 5090",
       "summary": "The bounty allows an RTX 4090 or 5090; the 5090's extra SMs and larger L2 may favour a different launch shape.",
       "details": "Grid size, threads per block and candidates per thread were set for older cards. Retune on sm_120 and submit whichever card scores better.",
-      "evidence": "",
+      "evidence": "2026-12-21: if gpu/p1/sweep.cu shows the kernel is compute-bound on a T4, the same is likely on a 5090 and this branch has little room.",
       "links": []
     }
   ]
