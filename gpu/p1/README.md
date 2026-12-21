@@ -1,0 +1,35 @@
+# Problem 1 GPU benchmark
+
+Times the bounty baseline (5 fixed low bits) against P1-01 coordinate bits on the same GPU, same seed range.
+Self-contained: does not need pseudogravity/xoroshiro (its `bounties/` folder was deleted upstream on 2026-12-21).
+
+| File | What it is |
+|---|---|
+| `p1_core.cuh` | Shared math: xSetSeed, Xoroshiro128++, decoration seed, the 32-bit filter, fixed-bit rules |
+| `bench.cu` | GPU benchmark |
+| `test_core.cpp` | CPU check of `p1_core.cuh` against the reference formula (no GPU needed) |
+
+## Colab or Kaggle (free T4)
+
+Turn on the GPU first (Colab: Runtime → Change runtime type → T4 GPU; Kaggle: Settings → Accelerator → GPU T4 x2, phone-verified account). Then paste into one cell:
+
+```
+!git clone -q https://github.com/gamer6969795/Xoroshiro128
+%cd Xoroshiro128/gpu/p1
+!g++ -O2 -o test_core test_core.cpp && ./test_core
+!nvcc -O3 -arch=sm_75 -o bench bench.cu && ./bench
+```
+
+On an RTX 4090 use `-arch=sm_89`; on an RTX 5090 use `-arch=sm_120`.
+
+## What you should see
+
+Both lines must list `found: 123456789012` (the planted world seed). If either doesn't, the result is invalid.
+The default chunk is (12, -40), where coordinate bits fix 7 low bits instead of 5, so the expected speedup is about 4×.
+
+Other cases: `./bench <log2_range> <decorationSeed> <chunkX> <chunkZ>` (decoration seed may be negative, as printed by `worldtodecoration`).
+
+## Reading the numbers
+
+- A per-chunk speedup is not the bounty score. Averaged over random chunk coordinates the trick gives about 1.15× (odd coordinates gain nothing).
+- A T4 is an older card. Use it for correctness and rough ratios; bounty claims need an RTX 4090.

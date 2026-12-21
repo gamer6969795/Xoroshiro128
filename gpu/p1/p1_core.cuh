@@ -1,0 +1,60 @@
+// Problem 1 core math, shared by bench.cu (GPU) and test_core.cpp (CPU check).
+#pragma once
+#include <cstdint>
+#ifdef __CUDACC__
+#define HD __host__ __device__ __forceinline__
+#else
+#define HD static inline
+#endif
+
+#define SILVER 0x6A09E667F3BCC909ULL
+#define GOLDEN 0x9E3779B97F4A7C15ULL
+
+HD uint64_t rotl(uint64_t x, int r) { return (x << r) | (x >> (64 - r)); }
+HD uint64_t mix(uint64_t z) {
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+HD uint64_t nxt(uint64_t &l, uint64_t &h) {
+    uint64_t o = rotl(l + h, 17) + l, t = h ^ l;
+    l = rotl(l, 49) ^ t ^ (t << 21); h = rotl(t, 28);
+    return o;
+}
+HD int64_t nlj(uint64_t &l, uint64_t &h) {
+    int32_t a = (int32_t)(nxt(l, h) >> 32), b = (int32_t)(nxt(l, h) >> 32);
+    return (int64_t)((uint64_t)(int64_t)a << 32) + (int64_t)b;
+}
+HD uint64_t decoration(uint64_t s, int64_t cx, int64_t cz) {
+    uint64_t t = s ^ SILVER, l = mix(t), h = mix(t + GOLDEN);
+    uint64_t a = (uint64_t)(nlj(l, h) | 1), b = (uint64_t)(nlj(l, h) | 1);
+    return ((uint64_t)(16 * cx) * a + (uint64_t)(16 * cz) * b) ^ s;
+}
+
+
+// Low-32-bit filter used by the kernel: true if seed s could give decoration seed D.
+HD bool passes_filter(uint64_t s, uint64_t D, int64_t cx, int64_t cz) {
+    uint32_t X32 = (uint32_t)(16 * cx), Z32 = (uint32_t)(16 * cz);
+    uint64_t t = s ^ SILVER, l = mix(t), h = mix(t + GOLDEN);
+    nxt(l, h);
+    uint32_t al = (uint32_t)(nxt(l, h) >> 32) | 1;
+    nxt(l, h);
+    uint32_t bl = (uint32_t)(nxt(l, h) >> 32) | 1;
+    return (uint32_t)(X32 * al + Z32 * bl) == (uint32_t)(D ^ s);
+}
+
+static inline int v2(int64_t x) { return x == 0 ? 99 : __builtin_ctzll((uint64_t)x); }
+
+// Baseline: 5 low bits of the world seed are fixed by D (a, b odd and 16 | X, Z).
+static inline uint64_t baseline_low(uint64_t D, int64_t cx, int64_t cz) {
+    return (D ^ (uint64_t)(16 * cx + 16 * cz)) & 31;
+}
+// P1-01 coordinate bits: k = min(v2(16cx), v2(16cz)) + 1 low bits are fixed. Returns k (0 for chunk (0,0)).
+static inline int coord_bits(uint64_t D, int64_t cx, int64_t cz, uint64_t *low) {
+    int p = v2(16 * cx), q = v2(16 * cz), m = p < q ? p : q;
+    if (m == 99) return 0;
+    int k = m + 1 > 64 ? 64 : m + 1;
+    uint64_t K = p != q ? (1ULL << m) : 0;
+    *low = (D ^ K) & (k == 64 ? ~0ULL : ((1ULL << k) - 1));
+    return k;
+}

@@ -1,0 +1,35 @@
+// CPU check of p1_core.cuh against the bounty's reference formula (no GPU needed).
+//   g++ -O2 -o test_core test_core.cpp && ./test_core
+#include <cstdio>
+#include <random>
+#include "p1_core.cuh"
+
+static uint64_t ref_decoration(uint64_t s, int64_t cx, int64_t cz) {   // worldtodecoration.cpp, verbatim logic
+    uint64_t t = s ^ SILVER, l = mix(t), h = mix(t + GOLDEN);
+    auto nl = [&]() { int32_t hi = (int32_t)(nxt(l, h) >> 32), lo = (int32_t)(nxt(l, h) >> 32);
+                      return (int64_t)(((uint64_t)(int64_t)hi) << 32) + (int64_t)lo; };
+    int64_t a = nl() | 1, b = nl() | 1;
+    return (uint64_t)((16 * cx * a + 16 * cz * b) ^ (int64_t)s);
+}
+
+int main() {
+    std::mt19937_64 r(1);
+    int bad = 0;
+    for (int i = 0; i < 200000; i++) {
+        uint64_t s = r();
+        int64_t cx = (int64_t)(r() % 2000001) - 1000000, cz = (int64_t)(r() % 2000001) - 1000000;
+        if (i % 3 == 0) cx <<= r() % 12;          // plenty of even coordinates
+        if (i % 5 == 0) cz = 0;
+        uint64_t D = ref_decoration(s, cx, cz);
+        if (decoration(s, cx, cz) != D) bad++;
+        if (!passes_filter(s, D, cx, cz)) bad++;
+        if ((s & 31) != baseline_low(D, cx, cz)) bad++;
+        uint64_t low; int k = coord_bits(D, cx, cz, &low);
+        if (k && (s & (k == 64 ? ~0ULL : (1ULL << k) - 1)) != low) bad++;
+        if (k < 5 && k != 0) bad++;
+    }
+    // Known reference values from worldtodecoration.cpp
+    if (ref_decoration(123456789012ULL, 3, -7) != (uint64_t)2670271923735357332LL) bad++;
+    printf(bad ? "FAILED: %d mismatches\n" : "all checks passed (200000 random cases)\n", bad);
+    return bad != 0;
+}
