@@ -78,7 +78,7 @@
       "title": "Nearly free first mixer by top-window enumeration",
       "summary": "Implemented (methods/top-window): correct, but the lo mixer only gets slightly cheaper.",
       "details": "Candidates are enumerated in blocks that differ only in u bits 44-59, so w = u*A becomes one add per step and the low seed bits from P1-01 stay fixed. But v then changes in two windows, and the lower one still needs a 20-bit x 64-bit multiply, so y can't be made free. GPU instruction estimate: ~22 per candidate vs ~18 for a normal mixer call. The hi mixer, Xoroshiro steps and check dominate anyway.",
-      "evidence": "CPU harness: 1.164x vs baseline, against 1.139x for coord-bits alone (same run). Correct on 300 planted seeds.",
+      "evidence": "CPU harness: 1.164x vs baseline, against 1.139x for coord-bits alone (same run). Correct on 300 planted seeds. GPU (Tesla T4, gpu/p1/bench.cu, 2026-12-21): 1.015x over P1-01 at equal candidate counts, planted seed found. Real but within noise of nothing; not worth extra complexity in a GPU solver.",
       "links": [
         [
           "Method code",
