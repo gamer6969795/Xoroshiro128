@@ -50,12 +50,25 @@
 <footer class="wrap muted">Not affiliated with Mojang, Microsoft or Minecraft@Home. Data: <a href="data/projects.json">projects.json</a> · <a href="#" id="admin-toggle">Maintainer</a>
   <div id="admin" hidden>
     <p id="admin-state"></p>
-    <div id="admin-login">
-      <input type="password" id="admin-token" placeholder="GitHub token (fine-grained, Contents: read and write)" autocomplete="off">
-      <button id="admin-save">Unlock</button>
-      <p>Create one at GitHub → Settings → Developer settings → Fine-grained tokens: repository access <em>only Xoroshiro128</em>, permission <em>Contents: Read and write</em>. It is kept only in this browser.</p>
+    <div id="admin-unlock" hidden>
+      <input type="password" id="admin-code" placeholder="Access code" autocomplete="off">
+      <button id="admin-unlock-btn">Unlock editing</button>
     </div>
-    <button id="admin-logout" hidden>Lock and forget token</button>
+    <div id="admin-setup" hidden>
+      <p>First-time setup. Paste a GitHub fine-grained token (repository access: <em>only Xoroshiro128</em>; permission: <em>Contents: Read and write</em>) and choose an access code. The token is encrypted with the code in this browser; only the encrypted copy is saved to the repo. Use a long code, such as four or five random words.</p>
+      <input type="password" id="setup-token" placeholder="GitHub token" autocomplete="off">
+      <input type="password" id="setup-code" placeholder="New access code" autocomplete="off">
+      <input type="password" id="setup-code2" placeholder="Repeat access code" autocomplete="off">
+      <button id="setup-btn">Save access code</button>
+    </div>
+    <div id="admin-on" hidden>
+      <button id="admin-lock">Lock</button>
+      <details><summary>Change access code</summary>
+        <input type="password" id="change-code" placeholder="New access code" autocomplete="off">
+        <input type="password" id="change-code2" placeholder="Repeat new access code" autocomplete="off">
+        <button id="change-btn">Save new code</button>
+      </details>
+    </div>
   </div>
 </footer>
 <script src="app.js"></script>

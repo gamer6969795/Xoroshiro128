@@ -1,57 +1,78 @@
 const REPO = "https://github.com/gamer6969795/Xoroshiro128";
 const API_BASE = "https://api.github.com/repos/gamer6969795/Xoroshiro128/contents/";
-let PROJ = null;                                    // current project (from data/projects.json)
-const api = () => API_BASE + PROJ.branches;
+const ACCESS_FILE = "data/access.json";
 const STATUS = { open: "Open", progress: "In progress", done: "Done", dead: "Dead end" };
 const ORDER = ["open", "progress", "done", "dead"];
+const EDITABLE = [["title", "Title", "input"], ["gain", "Expected gain", "input"], ["summary", "Summary", "textarea"],
+                  ["details", "Details", "textarea"], ["evidence", "Evidence", "textarea"]];
+let PROJ = null;
+let state = { filter: "all", data: null, open: null, editing: null };
 
 function esc(s) {
-  return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 }
 function linkHref(path) {
   return /^https?:/.test(path) ? path : `${REPO}/${/\.[a-z]+(#.*)?$/.test(path) ? "blob" : "tree"}/main/${path}`;
 }
 
-/* ---------- maintainer token (kept only in this browser) ---------- */
-function getToken() { try { return localStorage.getItem("p1_token"); } catch (e) { return null; } }
-function setToken(t) { try { t ? localStorage.setItem("p1_token", t) : localStorage.removeItem("p1_token"); } catch (e) {} }
-function ghHeaders() {
-  return { Authorization: `Bearer ${getToken()}`, Accept: "application/vnd.github+json" };
+/* ---------- access code: the GitHub token is stored encrypted in data/access.json ---------- */
+const b64 = {
+  enc: u8 => { let s = ""; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192)); return btoa(s); },
+  dec: s => Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)),
+};
+const utf8 = { enc: s => new TextEncoder().encode(s), dec: u8 => new TextDecoder().decode(u8) };
+
+async function deriveKey(code, salt, iter) {
+  const base = await crypto.subtle.importKey("raw", utf8.enc(code), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" },
+                                 base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
-function b64decode(s) {
-  const bin = atob(s.replace(/\s/g, ""));
-  return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+async function encryptToken(token, code) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), iter = 600000;
+  const key = await deriveKey(code, salt, iter);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, utf8.enc(token)));
+  return { v: 1, kdf: "PBKDF2-SHA256", iter, salt: b64.enc(salt), iv: b64.enc(iv), ct: b64.enc(ct) };
 }
-function b64encode(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(bin);
-}
-async function readRemote() {
-  const r = await fetch(api() + "?ref=main", { headers: ghHeaders(), cache: "no-store" });
-  if (!r.ok) throw new Error(r.status === 401 ? "token rejected" : `GitHub said ${r.status}`);
-  const f = await r.json();
-  return { data: JSON.parse(b64decode(f.content)), sha: f.sha };
+async function decryptToken(obj, code) {
+  const key = await deriveKey(code, b64.dec(obj.salt), obj.iter);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64.dec(obj.iv) }, key, b64.dec(obj.ct));
+  return utf8.dec(new Uint8Array(pt));
 }
 
-/* Commit one status change. Re-reads the file first so edits made elsewhere aren't lost. */
-async function setStatus(id, status) {
-  const { data, sha } = await readRemote();
+/* The decrypted token lives only for this browser tab. */
+function getToken() { try { return sessionStorage.getItem("xr_token"); } catch (e) { return null; } }
+function setToken(t) { try { t ? sessionStorage.setItem("xr_token", t) : sessionStorage.removeItem("xr_token"); } catch (e) {} }
+function ghHeaders(token) {
+  return { Authorization: `Bearer ${token || getToken()}`, Accept: "application/vnd.github+json" };
+}
+
+async function getFile(path, token) {
+  const r = await fetch(API_BASE + path + "?ref=main", { headers: ghHeaders(token), cache: "no-store" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(r.status === 401 ? "token rejected by GitHub" : `GitHub said ${r.status}`);
+  const f = await r.json();
+  return { text: utf8.dec(b64.dec(f.content)), sha: f.sha };
+}
+async function putFile(path, text, sha, message, token) {
+  const body = { message, content: b64.enc(utf8.enc(text)), branch: "main" };
+  if (sha) body.sha = sha;
+  const r = await fetch(API_BASE + path, { method: "PUT", headers: ghHeaders(token), body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(r.status === 409 ? "the file changed meanwhile, try again" :
+                             r.status === 403 ? "token lacks write access" : `GitHub said ${r.status}`);
+}
+
+/* Re-read the branches file, change one branch, commit. */
+async function updateBranch(id, mutate, message) {
+  const f = await getFile(PROJ.branches);
+  const data = JSON.parse(f.text);
   const b = data.branches.find(x => x.id === id);
   if (!b) throw new Error(`${id} not found`);
-  if (b.status === status) { state.data = data; return; }
-  b.status = status;
-  const r = await fetch(api(), {
-    method: "PUT", headers: ghHeaders(),
-    body: JSON.stringify({ message: `Set ${id} to ${STATUS[status]}`, content: b64encode(JSON.stringify(data, null, 2) + "\n"), sha, branch: "main" })
-  });
-  if (!r.ok) throw new Error(r.status === 409 ? "file changed meanwhile, try again" : `GitHub said ${r.status}`);
+  mutate(b);
+  await putFile(PROJ.branches, JSON.stringify(data, null, 2) + "\n", f.sha, message);
   state.data = data;
 }
 
-let state = { filter: "all", data: null, open: null };
-
+/* ---------- rendering ---------- */
 function renderBranches() {
   const { groups, branches } = state.data;
   const admin = !!getToken();
@@ -68,11 +89,18 @@ function renderBranches() {
       const links = (b.links || []).map(([t, p]) => `<a href="${esc(linkHref(p))}">${esc(t)}</a>`).join("");
       const discuss = `${REPO}/issues?q=${encodeURIComponent(b.id)}`;
       const chip = admin
-        ? `<button class="chip ${esc(b.status)}" data-pad="${esc(b.id)}" title="Change status">${STATUS[b.status] || esc(b.status)} ▾</button>`
+        ? `<button class="chip ${esc(b.status)}" data-pad="${esc(b.id)}" title="Change this task">${STATUS[b.status] || esc(b.status)} ▾</button>`
         : `<span class="chip ${esc(b.status)}">${STATUS[b.status] || esc(b.status)}</span>`;
-      const pad = admin && state.open === b.id
-        ? `<div class="keypad">${ORDER.map(s => `<button data-set="${s}" data-id="${esc(b.id)}" class="${s === b.status ? "current" : ""}">${STATUS[s]}</button>`).join("")}<span class="msg" id="msg-${esc(b.id)}"></span></div>`
-        : "";
+      let pad = "";
+      if (admin && state.open === b.id) {
+        pad = `<div class="keypad">${ORDER.map(s => `<button data-set="${s}" data-id="${esc(b.id)}" class="${s === b.status ? "current" : ""}">${STATUS[s]}</button>`).join("")}
+               <button data-edit="${esc(b.id)}">Edit text</button><span class="msg" id="msg-${esc(b.id)}"></span></div>`;
+        if (state.editing === b.id) {
+          pad += `<form class="editform" data-form="${esc(b.id)}">${EDITABLE.map(([k, label, kind]) =>
+            `<label>${label}${kind === "input" ? `<input name="${k}" value="${esc(b[k])}">` : `<textarea name="${k}">${esc(b[k])}</textarea>`}</label>`).join("")}
+            <div class="row"><button type="submit">Save</button><button type="button" data-cancel="1">Cancel</button></div></form>`;
+        }
+      }
       cards.insertAdjacentHTML("beforeend", `
         <article class="card" id="${esc(b.id)}">
           <div class="top"><span class="id">${esc(b.id)}</span>${chip}</div>
@@ -104,54 +132,109 @@ function renderFilters() {
   }
 }
 
-function setupAdmin() {
-  const panel = document.getElementById("admin");
-  const login = document.getElementById("admin-login");
-  const logout = document.getElementById("admin-logout");
-  const msg = document.getElementById("admin-state");
-  const refresh = () => {
-    const on = !!getToken();
-    login.hidden = on; logout.hidden = !on;
-    msg.textContent = on ? "Maintainer mode is on: click a card's status to change it." : "Unlock to change statuses from this page.";
-  };
-  document.getElementById("admin-toggle").onclick = e => { e.preventDefault(); panel.hidden = !panel.hidden; refresh(); };
-  document.getElementById("admin-save").onclick = async () => {
-    const t = document.getElementById("admin-token").value.trim();
-    if (!t) return;
-    setToken(t);
-    try {
-      state.data = (await readRemote()).data;
-      document.getElementById("admin-token").value = "";
-      renderFilters(); renderBranches();
-    } catch (err) {
-      setToken(null);
-      msg.textContent = `Couldn't unlock: ${err.message}.`;
-      return;
-    }
-    refresh();
-  };
-  logout.onclick = () => { setToken(null); state.open = null; refresh(); renderBranches(); };
-  if (getToken()) { panel.hidden = false; refresh(); }
+/* ---------- maintainer panel ---------- */
+async function fetchAccess() {
+  try {
+    const r = await fetch(ACCESS_FILE + "?t=" + Date.now(), { cache: "no-store" });
+    return r.ok ? await r.json() : null;
+  } catch (e) { return null; }
+}
 
-  document.getElementById("groups").addEventListener("click", async e => {
-    const padBtn = e.target.closest("[data-pad]");
-    if (padBtn) { state.open = state.open === padBtn.dataset.pad ? null : padBtn.dataset.pad; renderBranches(); return; }
-    const setBtn = e.target.closest("[data-set]");
-    if (!setBtn) return;
-    const id = setBtn.dataset.id, out = document.getElementById(`msg-${id}`);
-    document.querySelectorAll(".keypad button").forEach(b => (b.disabled = true));
-    if (out) out.textContent = "Saving…";
+function setupAdmin() {
+  const $ = id => document.getElementById(id);
+  const panel = $("admin"), msg = $("admin-state");
+  let access = null;
+  const show = async () => {
+    const on = !!getToken();
+    if (!on) access = await fetchAccess();
+    $("admin-on").hidden = !on;
+    $("admin-unlock").hidden = on || !access;
+    $("admin-setup").hidden = on || !!access;
+    msg.textContent = on ? "Editing is on in this tab: click any task's status to change it or edit its text."
+                    : access ? "Enter the access code to edit tasks." : "No access code has been set up yet.";
+  };
+  const refreshData = async () => {
+    try { state.data = JSON.parse((await getFile(PROJ.branches)).text); } catch (e) {}
+    renderFilters(); renderBranches();
+  };
+  $("admin-toggle").onclick = e => { e.preventDefault(); panel.hidden = !panel.hidden; if (!panel.hidden) show(); };
+
+  $("admin-unlock-btn").onclick = async () => {
+    const code = $("admin-code").value;
+    if (!code) return;
+    msg.textContent = "Checking…";
     try {
-      await setStatus(id, setBtn.dataset.set);
-      state.open = null;
-      renderFilters(); renderBranches();
-    } catch (err) {
-      if (out) out.textContent = `Not saved: ${err.message}`;
-      document.querySelectorAll(".keypad button").forEach(b => (b.disabled = false));
-    }
+      const token = await decryptToken(access, code);
+      setToken(token);
+      $("admin-code").value = "";
+      await refreshData();
+    } catch (e) { msg.textContent = "Wrong access code."; return; }
+    show();
+  };
+  $("admin-code").onkeydown = e => { if (e.key === "Enter") $("admin-unlock-btn").click(); };
+
+  const saveAccess = async (token, code, code2, message) => {
+    if (code !== code2) throw new Error("the two codes don't match");
+    if (code.length < 12) throw new Error("use a longer code (at least 12 characters, ideally several words)");
+    const existing = await getFile(ACCESS_FILE, token);            // also proves the token works
+    const obj = await encryptToken(token, code);
+    await putFile(ACCESS_FILE, JSON.stringify(obj, null, 2) + "\n", existing && existing.sha, message, token);
+  };
+  $("setup-btn").onclick = async () => {
+    const token = $("setup-token").value.trim();
+    msg.textContent = "Saving…";
+    try {
+      await saveAccess(token, $("setup-code").value, $("setup-code2").value, "Set maintainer access code");
+      setToken(token);
+      ["setup-token", "setup-code", "setup-code2"].forEach(id => ($(id).value = ""));
+      await refreshData();
+      show();
+    } catch (e) { msg.textContent = `Not saved: ${e.message}.`; }
+  };
+  $("change-btn").onclick = async () => {
+    msg.textContent = "Saving…";
+    try {
+      await saveAccess(getToken(), $("change-code").value, $("change-code2").value, "Change maintainer access code");
+      ["change-code", "change-code2"].forEach(id => ($(id).value = ""));
+      msg.textContent = "New access code saved. The old one no longer works.";
+    } catch (e) { msg.textContent = `Not saved: ${e.message}.`; }
+  };
+  $("admin-lock").onclick = () => { setToken(null); state.open = state.editing = null; show(); renderBranches(); };
+  if (getToken()) { panel.hidden = false; show(); }
+
+  /* clicks inside the task cards */
+  const groups = $("groups");
+  const busy = on => groups.querySelectorAll(".keypad button, .editform button").forEach(b => (b.disabled = on));
+  groups.addEventListener("click", async e => {
+    const pad = e.target.closest("[data-pad]");
+    if (pad) { state.open = state.open === pad.dataset.pad ? null : pad.dataset.pad; state.editing = null; renderBranches(); return; }
+    const edit = e.target.closest("[data-edit]");
+    if (edit) { state.editing = state.editing === edit.dataset.edit ? null : edit.dataset.edit; renderBranches(); return; }
+    if (e.target.closest("[data-cancel]")) { state.editing = null; renderBranches(); return; }
+    const set = e.target.closest("[data-set]");
+    if (!set) return;
+    const id = set.dataset.id, out = $(`msg-${id}`);
+    busy(true); if (out) out.textContent = "Saving…";
+    try {
+      await updateBranch(id, b => { b.status = set.dataset.set; }, `Set ${id} to ${STATUS[set.dataset.set]}`);
+      state.open = null; renderFilters(); renderBranches();
+    } catch (err) { if (out) out.textContent = `Not saved: ${err.message}`; busy(false); }
+  });
+  groups.addEventListener("submit", async e => {
+    const form = e.target.closest("[data-form]");
+    if (!form) return;
+    e.preventDefault();
+    const id = form.dataset.form, out = $(`msg-${id}`);
+    const fields = Object.fromEntries(EDITABLE.map(([k]) => [k, form.elements[k].value.trim()]));
+    busy(true); if (out) out.textContent = "Saving…";
+    try {
+      await updateBranch(id, b => Object.assign(b, fields), `Edit ${id}`);
+      state.editing = state.open = null; renderBranches();
+    } catch (err) { if (out) out.textContent = `Not saved: ${err.message}`; busy(false); }
   });
 }
 
+/* ---------- project + page ---------- */
 function setText(id, html) { const el = document.getElementById(id); if (el) el.innerHTML = html; }
 
 async function loadProject() {
@@ -178,8 +261,8 @@ async function loadProject() {
 async function main() {
   await loadProject();
   try {
-    // Maintainers read straight from GitHub so changes show before Pages rebuilds.
-    state.data = getToken() ? (await readRemote()).data : null;
+    // While editing, read straight from GitHub so changes show before Pages rebuilds.
+    state.data = getToken() ? JSON.parse((await getFile(PROJ.branches)).text) : null;
   } catch (e) { state.data = null; }
   if (!state.data) state.data = await (await fetch(PROJ.branches, { cache: "no-store" })).json();
   setupAdmin();
