@@ -46,10 +46,19 @@ function ghHeaders(token) {
   return { Authorization: `Bearer ${token || getToken()}`, Accept: "application/vnd.github+json" };
 }
 
+/* GitHub's own reason for a failed request, e.g. "Resource not accessible by personal access token". */
+async function ghError(r, what) {
+  let reason = "";
+  try { reason = (await r.json()).message || ""; } catch (e) {}
+  const hint = r.status === 401 ? " (the token is wrong or expired)" :
+               r.status === 409 ? " (the file changed meanwhile; try again)" : "";
+  return `GitHub refused ${what}: ${r.status}${reason ? " " + reason : ""}${hint}`;
+}
+
 async function getFile(path, token) {
   const r = await fetch(API_BASE + path + "?ref=main", { headers: ghHeaders(token), cache: "no-store" });
   if (r.status === 404) return null;
-  if (!r.ok) throw new Error(r.status === 401 ? "token rejected by GitHub" : `GitHub said ${r.status}`);
+  if (!r.ok) throw new Error(await ghError(r, "reading " + path));
   const f = await r.json();
   return { text: utf8.dec(b64.dec(f.content)), sha: f.sha };
 }
@@ -57,8 +66,7 @@ async function putFile(path, text, sha, message, token) {
   const body = { message, content: b64.enc(utf8.enc(text)), branch: "main" };
   if (sha) body.sha = sha;
   const r = await fetch(API_BASE + path, { method: "PUT", headers: ghHeaders(token), body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(r.status === 409 ? "the file changed meanwhile, try again" :
-                             r.status === 403 ? "token lacks write access" : `GitHub said ${r.status}`);
+  if (!r.ok) throw new Error(await ghError(r, "writing " + path));
 }
 
 /* Re-read the branches file, change one branch, commit. */
