@@ -110,3 +110,29 @@ static inline uint64_t tw_locate(uint64_t seed, int k) {
     uint64_t lowpart = (u >> k) & ((1ULL << (TW_WLO - k)) - 1);
     return lowpart | ((u >> 60) << (TW_WLO - k));
 }
+
+// ---- P1-04 lean version (for P1-19): same candidates as tw_candidate, fewer instructions ----
+// Within a unit only these change with j (0 <= j < 2^16):
+//   t = T0 ^ (j << 44) ^ (j << 14)                      (u bits 44..59 feed t bits 44..59 and 14..29)
+//   w = W0 + j * (MA << 44)  -> only the high 32 bits of w change; wt = w >> 44 = whi >> 12
+//   y = K + ((wt * MB) << 44) + (((c2 ^ wt) * MB) << 17)  (first product only needs 20 low bits)
+struct tw2_unit { uint64_t T0, K; uint32_t whi0, c2; };
+
+HD tw2_unit tw2_setup(uint64_t unit, int k, uint64_t low) {
+    tw_unit a = tw_setup(unit, k, low);
+    tw2_unit r;
+    r.T0 = a.U0 ^ (a.U0 >> 30) ^ (a.U0 >> 60);
+    r.K = a.K; r.whi0 = (uint32_t)(a.W0 >> 32); r.c2 = (uint32_t)a.c2;
+    return r;
+}
+#define TW2_STEP ((uint32_t)(TW_MA << 12))          /* high word of MA << 44 */
+
+// whi = whi0 + j * TW2_STEP (mod 2^32). Returns the seed and sets lo.
+HD uint64_t tw2_candidate(const tw2_unit &u, uint32_t j, uint32_t whi, uint64_t &lo) {
+    uint32_t wt = whi >> 12;
+    uint32_t p1 = (wt * (uint32_t)TW_MB) & 0xFFFFF;
+    uint64_t y = u.K + ((uint64_t)p1 << 44) + (((uint64_t)(u.c2 ^ wt) * TW_MB) << 17);
+    lo = y ^ (y >> 31);
+    uint64_t t = u.T0 ^ ((uint64_t)j << 44) ^ ((uint64_t)j << 14);
+    return t ^ SILVER;
+}

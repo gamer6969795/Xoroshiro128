@@ -40,6 +40,9 @@ int main() {
         for (uint64_t j = 0; j < (1ULL << TW_WIN); j++, w += step) {
             uint64_t lo, c = tw_candidate(u, j, w, lo);
             if (lo != mix(c ^ SILVER) || (c & ((1ULL << k) - 1)) != low) { bad++; break; }
+            { tw2_unit u2 = tw2_setup(tw_locate(s, k), k, low); uint64_t lo2;
+              uint64_t c2 = tw2_candidate(u2, (uint32_t)j, u2.whi0 + (uint32_t)j * TW2_STEP, lo2);
+              if (c2 != c || lo2 != lo) { bad++; break; } }
             if (c == s && passes_filter_lo(c, lo, D, cx, cz) && decoration(c, cx, cz) == D) hit = 1;
         }
         if (!hit) bad++;

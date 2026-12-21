@@ -41,3 +41,11 @@ Other cases: `./bench <log2_range> <decorationSeed> <chunkX> <chunkZ>` (decorati
 ```
 
 Every row searches the same 2^31 candidates and must say `found`. If all rows are within a few % of each other, launch shape and loop structure don't matter, and only cutting instructions per candidate can speed up Problem 1.
+
+## P1-19 combined kernel test
+
+```
+!nvcc -O3 -arch=sm_75 -o combo combo.cu && ./combo
+```
+
+Compares grid-stride (A), P1-05 runs (B), P1-04 top-window (T) and a lean top-window (L) on identical work. Every row must say `found`; the last row repeats the first to show timing drift.
