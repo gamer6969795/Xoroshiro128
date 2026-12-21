@@ -182,7 +182,7 @@ function setupAdmin() {
 
   const saveAccess = async (token, code, code2, message) => {
     if (code !== code2) throw new Error("the two codes don't match");
-    if (code.length < 12) throw new Error("use a longer code (at least 12 characters, ideally several words)");
+    if (!code) throw new Error("enter an access code");
     const existing = await getFile(ACCESS_FILE, token);            // also proves the token works
     const obj = await encryptToken(token, code);
     await putFile(ACCESS_FILE, JSON.stringify(obj, null, 2) + "\n", existing && existing.sha, message, token);
