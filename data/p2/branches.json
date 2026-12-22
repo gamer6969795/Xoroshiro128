@@ -53,7 +53,7 @@
     },
     {
       "id": "P2-11",
-      "group": "best",
+      "group": "algo",
       "status": "done",
       "gain": "1.52x on the CPU harness (score 63.40)",
       "title": "Brute force with half the table lookups (pq-pack)",
