@@ -12,11 +12,21 @@
       "note": "Author's GPU measurement (5,875 GSPS vs 367 GSPS baseline, 256 chunks), not run by this site's CPU harness."
     },
     {
+      "method": "pq-pack",
+      "name": "pq-pack (one lookup pass per mixer output)",
+      "status": "correct",
+      "projected_core_seconds": 73929630000.0,
+      "baseline_core_seconds": 113045500000.0,
+      "speedup": 1.5206437944229967,
+      "score": 63.395,
+      "date": "2026-12-22"
+    },
+    {
       "method": "baseline",
       "name": "baseline (Weyl order)",
       "status": "correct",
-      "projected_core_seconds": 102278600000.0,
-      "baseline_core_seconds": 102278600000.0,
+      "projected_core_seconds": 75724820000.0,
+      "baseline_core_seconds": 75724820000.0,
       "speedup": 1.0,
       "score": 64.0,
       "date": "2026-12-22"

@@ -52,6 +52,22 @@
       ]
     },
     {
+      "id": "P2-11",
+      "group": "best",
+      "status": "done",
+      "gain": "1.52x on the CPU harness (score 63.40)",
+      "title": "Brute force with half the table lookups (pq-pack)",
+      "summary": "In Weyl order every mixer output is used twice, as hi of one seed and lo of the next. One lookup pass per output returns both contributions, packed in one word, so each seed costs 5 lookups instead of 16.",
+      "details": "Same units and seed order as the baseline. Each 32-bit table entry holds the first 16 constraints for the output as lo (low half) and as hi (high half); 13-bit chunks give 5 lookups into 160 KB (best of 8-16-bit chunks on a Xeon). A seed passes the prefilter when P(w_k) xor Q(w_k+1) matches the target's 16 bits (rate 2^-16), then gets the full 64-constraint check. Not an algorithmic gain: it only cuts constant work, and it is the CPU entry, separate from the GPU meet-in-the-middle.",
+      "evidence": "2026-12-22: harness check passes on 300 planted instances; site runner 1.49x and 1.52x in two runs (recorded); 10 alternating runs per variant on a noisy 2-core Xeon: 1.5-2.0x by mean, 1.78x by min, chunks of 8/10/11/12/16 bits all slower than 13.",
+      "links": [
+        [
+          "Code",
+          "p2/methods/pq-pack/method.c"
+        ]
+      ]
+    },
+    {
       "id": "P2-01",
       "group": "measure",
       "status": "open",
