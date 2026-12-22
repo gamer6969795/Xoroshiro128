@@ -72,6 +72,26 @@
       ]
     },
     {
+      "id": "P2-12",
+      "group": "gpu",
+      "status": "open",
+      "gain": "enables testing on free T4; speed vs 4090 version unmeasured",
+      "title": "T4 port of the meet-in-the-middle (64 KB shared memory)",
+      "summary": "Fit xsetseed-research into a T4's 64 KB shared memory so stacked improvements can be measured on free Colab.",
+      "details": "The 2^19-bit filter (64 KB) is folded to 2^17 bits (16 KB) in shared memory; the exact 2^19-bit bitmap moves to global memory (built with global atomics) and every folded-filter hit is re-checked against it before heads[] is read, so output is identical and only filter hits rise ~4x. Probe kernel: 52,224 B shared, 64 registers, 12 B spill on sm_75. Built as a cubin (make t4) to avoid PTX/driver version errors.",
+      "evidence": "2026-12-22: compiles for sm_75 (ptxas: probe 64 regs, 12 B spill; build 28 regs, no spill). Not yet run on a GPU: run p2/gpu/colab/p2_colab.ipynb on a T4 (it runs the verifier, planted-seed recovery and the benchmark).",
+      "links": [
+        [
+          "Kernel",
+          "p2/gpu/xsetseed-research/xsetseed_kernel_t4.cu"
+        ],
+        [
+          "Colab notebook",
+          "https://colab.research.google.com/github/gamer6969795/Xoroshiro128/blob/main/p2/gpu/colab/p2_colab.ipynb"
+        ]
+      ]
+    },
+    {
       "id": "P2-01",
       "group": "measure",
       "status": "open",
@@ -182,6 +202,22 @@
         [
           "Notes",
           "research/xsetseed-near-optimality.md#trading-probes-for-filter-hits"
+        ]
+      ]
+    },
+    {
+      "id": "P2-13",
+      "group": "dead",
+      "status": "dead",
+      "gain": "~1.02-1.06x on average; 2x on 3-6% of instances",
+      "title": "Corank trick on top of the meet-in-the-middle",
+      "summary": "Constraint combinations that cancel all hi bits could prune left-table entries (cutting probe work 2x per form), but almost never survive the left table's unknown top bits.",
+      "details": "A random 64x64 hi-matrix has corank 0/1/2/3 with probability 29/58/12.5/0.6% (the textbook GF(2) distribution; the channel's 8/66/24/1% figures look off). A lo-only form can prune the shared left table only if, after folding the final xorshift (lo = d ^ d>>31), it avoids the top d bits that vary across the bases sharing the table (5 bits for 6-bit i6, 4 for 5-bit i6, one more if d[58]'s per-base flip is counted). That happens for ~3% (6-bit) or ~6% (5-bit) of instances, giving 2x there and 1.03x / 1.06x on average. Per-base tables would make every lo-only form usable but multiply build cost by 64.",
+      "evidence": "2026-12-22, CPU, 4,000 random instances per case (p2/experiments/corank_mitm.py).",
+      "links": [
+        [
+          "Experiment",
+          "p2/experiments/corank_mitm.py"
         ]
       ]
     },
