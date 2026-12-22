@@ -4,31 +4,31 @@
       "method": "coord-bits",
       "name": "coordinate low bits (P1-01)",
       "status": "correct",
-      "projected_core_seconds": 3403742000.0,
-      "baseline_core_seconds": 3691163000.0,
-      "speedup": 1.084436188171724,
-      "score": 58.883,
-      "date": "2026-12-21"
+      "projected_core_seconds": 2384470000.0,
+      "baseline_core_seconds": 2738803000.0,
+      "speedup": 1.1494127005270631,
+      "score": 58.799,
+      "date": "2026-12-22"
     },
     {
       "method": "top-window",
       "name": "top-window lo mixer + coordinate bits (P1-04 + P1-01)",
       "status": "correct",
-      "projected_core_seconds": 3411591000.0,
-      "baseline_core_seconds": 3689115000.0,
-      "speedup": 1.081354673276335,
-      "score": 58.887,
-      "date": "2026-12-21"
+      "projected_core_seconds": 2476390000.0,
+      "baseline_core_seconds": 2741395000.0,
+      "speedup": 1.1064580101202253,
+      "score": 58.854,
+      "date": "2026-12-22"
     },
     {
       "method": "baseline",
       "name": "baseline (5 fixed bits)",
       "status": "correct",
-      "projected_core_seconds": 3706165000.0,
-      "baseline_core_seconds": 3706165000.0,
+      "projected_core_seconds": 2735812000.0,
+      "baseline_core_seconds": 2735812000.0,
       "speedup": 1.0,
       "score": 59.0,
-      "date": "2026-12-21"
+      "date": "2026-12-22"
     }
   ]
 }
