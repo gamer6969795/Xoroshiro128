@@ -410,14 +410,24 @@ struct Runner {
     size_t cap_bases = 0, cap_jobs = 0;
     u B = 0, width = 0, njobs = 0, nbases = 0, wave_slots = 11, probe_grid = 66;
     static constexpr u MAX_CANDS = 1u << 26; // 64M cands (512 MB)
+#ifdef T4
+    // T4 port (xsetseed_kernel_t4.cu): W table only in build; 16 KB folded filter in probe.
+    static constexpr u BUILD_SMEM = 5120u + 16u;
+#else
     static constexpr u BUILD_SMEM = 65536u + 5120u + 16u;
+#endif
     // 64K FLT + 16K R0(12b) + 16K R1(12b) + 1K R2 + 2K SH_MB = 99.0 KB exact (101,376 B)!
+#ifdef T4
+    static constexpr u PROBE_SMEM = 16384u + 16384u + 16384u + 1024u + 2048u;   // 52,224 B
+#else
     static constexpr u PROBE_SMEM = 65536u + 16384u + 16384u + 1024u + 2048u;
+#endif
 
     void init_gpu(const Lookups& t, bool join, u slots_override = 0) {
         int dev_id = getenv("CUDA_DEVICE") ? atoi(getenv("CUDA_DEVICE")) : 0;
         if (!cu.init(dev_id)) exit(1);
-        auto path = filesystem::canonical("/proc/self/exe").parent_path() / "xsetseed_kernel.ptx";
+        auto dir = filesystem::canonical("/proc/self/exe").parent_path();
+        auto path = filesystem::exists(dir / "xsetseed_kernel.cubin") ? dir / "xsetseed_kernel.cubin" : dir / "xsetseed_kernel.ptx";
         CUmodule mod = cu.load_ptx(path.string());
         cu.check(cu.cuModuleGetFunction(&k_build, mod, "build_wave"), "getfn build");
         cu.check(cu.cuModuleGetFunction(&k_probe, mod, "probe_wave"), "getfn probe");

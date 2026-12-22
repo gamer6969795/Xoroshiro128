@@ -27,4 +27,13 @@ test-full: all
 	python3 verify_xsetseed.py ./xsetseed_solve
 
 clean:
-	rm -f xsetseed_solve xsetseed_kernel.ptx *.cubin *.o
+	rm -f xsetseed_solve xsetseed_kernel.ptx xsetseed_kernel.cubin *.cubin *.o
+
+# T4 / 64 KB-shared-memory GPUs (sm_75): folded 2^17-bit filter, exact bitmap in global memory.
+# Builds a cubin (avoids PTX JIT version errors when nvcc is newer than the driver).
+t4:
+	nvcc -O3 -std=c++17 -arch=sm_75 -cubin xsetseed_kernel_t4.cu -o xsetseed_kernel.cubin
+	$(CXX) -O3 -std=c++17 -Wall -Wextra -fopenmp -DT4 xsetseed_solver.cpp -ldl -o xsetseed_solve
+
+test-t4: t4
+	python3 verify_xsetseed.py ./xsetseed_solve --quick
