@@ -109,12 +109,21 @@
       "id": "P2-08",
       "group": "algo",
       "status": "open",
-      "gain": "unknown",
+      "gain": "est. 1.03-1.12x, A100/H100 only",
       "title": "A 20th linear check without another B bit",
       "summary": "An extra check halves filter hits; get one from somewhere other than a wider probe.",
       "details": "Checks = known D bits - 5 unknown d bits. Narrowing the i6 amortization from 6 to 5 bits should expose one more d bit (one more check) at 2x table-building cost; a 2^20-bit filter needs 128 KB, so it would have to run as a second stage or split across CTAs.",
-      "evidence": "",
-      "links": []
+      "evidence": "2026-12-22, CPU (p2/experiments): confirmed. With i6 narrowed to 5 bits, d[0..58] never change and d[59] flips exactly with the low varying bit (0 failures in 2,000,000 bases; same at k = 13-16), and the solver's own elimination gives 20 primary forms instead of 19 on all 20,000 random instances. Cost: an exact 2^20-bit filter is 128 KB, so the probe block needs 131,072 + 35,840 = 166,912 B of shared memory, exactly the A100's 163 KB per-block limit (H100/B200: 227 KB, fits easily). It cannot fit on Ampere/Ada consumer cards (99 KB per block) or RTX 50 (128 KB per SM). Gain on A100/H100: filter hits halve, left-table builds double, probe cost unchanged: speedup 1/(p + h/2 + 2t) for probe/hit/build time shares p, h, t (about 1.03-1.12x if p = 0.64-0.8 and t is ~5%). On Ada a hashed or Bloom 20-bit filter in 64 KB costs extra probe instructions and loses, because probes dominate (P2-02).",
+      "links": [
+        [
+          "Experiments",
+          "p2/experiments/README.md"
+        ],
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#a-20th-check"
+        ]
+      ]
     },
     {
       "id": "P2-09",
@@ -124,8 +133,17 @@
       "title": "A third meet-in-the-middle layer",
       "summary": "Split the right-branch probe itself so that matches are found by sorting instead of enumeration.",
       "details": "Each block's probes form a product of about 16 rows x 2^10 mid values. If the linear checks could be separated into a row part and a mid part, matches could be found in about 16 + 2^10 work per block instead of their product. The multiply by M2 is the obstacle.",
-      "evidence": "",
-      "links": []
+      "evidence": "2026-12-22, CPU (p2/experiments): no separation exists. Writing B = R0 + rho*M1 + (j<<20)*M1 (rho the 4-bit row slice, j the 10-bit mid slice), the mixed differences K(r,j)^K(r',j)^K(r,j')^K(r',j') of D[0..22] span all 23 dimensions in every one of 300 blocks, also with only 32 or 8 j values, so no linear check (no form of D[0..22]) splits into a row part xor a mid part. No form is even affine in the mid bits alone (rank 23 in all 200 blocks). Per bit, only D[0..2] are biased (0.57-0.65 of mixed differences vanish); D[4] and up are random. Recommend: dead for this row/mid split; other third-layer designs remain open.",
+      "links": [
+        [
+          "Experiments",
+          "p2/experiments/README.md"
+        ],
+        [
+          "Notes",
+          "research/xsetseed-near-optimality.md#a-third-meet-in-the-middle-layer"
+        ]
+      ]
     },
     {
       "id": "P2-10",
@@ -134,8 +152,8 @@
       "gain": "~1.05-1.15x, only if probes take >80% of time",
       "title": "Bigger blocks with narrower amortization",
       "summary": "The mirror of P2-02: k = 15 with a 5-bit i6 keeps 19 checks, cutting probes to 0.80x at 1.59x filter hits and 2x table building.",
-      "details": "P2-02's failure means probes dominate. Then trading probes for hits might pay: time ~ 0.80p + 1.59(1-p) plus extra table building. Break-even is around p = 0.75-0.8; at p = 0.9 it would be about 1.14x faster. Needs the measured probe share first (P2-01) and confirmation that a 5-bit i6 really exposes one more d bit.",
-      "evidence": "Probe and hit ratios exact (research/xsetseed-near-optimality.md); time share unmeasured. 2026-12-21: needs an Ampere-or-newer GPU. The probe kernel uses 99 KB of shared memory per block (PROBE_SMEM), above the 64 KB limit of the free Colab/Kaggle T4 (sm_75); it also spills on sm_75.",
+      "details": "P2-02's failure means probes dominate. Then trading probes for hits might pay: time ~ 0.80p + 1.59(1-p) plus extra table building. Break-even is around p = 0.75-0.8; at p = 0.9 it would be about 1.14x faster. Needs the measured probe share first (P2-01).",
+      "evidence": "Probe and hit ratios exact (research/xsetseed-near-optimality.md); time share unmeasured. 2026-12-22: the extra d bit from a 5-bit i6 is confirmed for k = 13-16 (p2/experiments/p2_08k.c). 2026-12-21: needs an Ampere-or-newer GPU. The probe kernel uses 99 KB of shared memory per block (PROBE_SMEM), above the 64 KB limit of the free Colab/Kaggle T4 (sm_75); it also spills on sm_75.",
       "links": [
         [
           "Notes",

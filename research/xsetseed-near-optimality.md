@@ -76,3 +76,37 @@ The paper's 256-chunk run does about 386 billion probes per second (5,917 GSPS /
 
 - **Can't:** "no algorithm beats this". That would be a one-way-function result.
 - **Could, with work:** "for blocks built from the top k bits of b, the right branch collapses by at most about 16x on average", from the carry structure. The paper's 15.32x would then be optimal *in that class*, but other frameworks would remain open.
+
+## A 20th check
+
+Task P2-08, tested on CPU 2026-12-22 (`p2/experiments/`).
+
+The left table is shared by the 64 bases i6 = b[31..36]. Changing i6 moves only bits 35-40 of the factored sum, so d[0..57] stay fixed, d[58] flips with i6's low bit, and d[59..63] are unknown. Fixing b[31] (a 5-bit i6) moves the window up one bit: d[0..58] fixed, d[59] flips with the low varying bit, d[60..63] unknown.
+
+- Exact test over 2,000,000 random bases: 0 exceptions for both claims. The same holds for block sizes k = 13, 14, 15 and 16, which also settles the prerequisite of P2-10.
+- The solver's own elimination on 20,000 random instances: 19 primary forms with the 6-bit i6, 20 with the 5-bit i6, every time.
+
+So a 5-bit i6 gives 20 checks for twice the left-table builds. The catch is memory. An exact 2^20-bit filter is 128 KB, and the rest of the probe kernel's layout is 35,840 B, so a block needs 166,912 B:
+
+| GPU | Max shared memory per block | 20-check filter fits? |
+| --- | --- | --- |
+| RTX 30xx (sm_86), RTX 40xx (sm_89) | 99 KB | No |
+| RTX 50xx (sm_120) | at most 128 KB per SM | No |
+| A100 (sm_80) | 163 KB = 166,912 B | Yes, with 0 bytes spare |
+| H100 (sm_90), B200 (sm_100) | 227 KB | Yes |
+
+On a datacenter GPU the probe loop is unchanged (one lookup), filter hits halve and left-table building doubles. With time shares p (probes), h (hits), t (table building), the speedup is 1/(p + h/2 + 2t): about 1.03-1.12x for p = 0.64-0.8 and t around 5%. The profile (P2-01) would pin this down.
+
+On a 99 KB card a hashed or Bloom-style 20-bit filter in 64 KB is possible (two lookups cut hits to about 0.64x), but it adds instructions to every probe, and P2-02 showed probes are at least ~64% of the time, so it loses.
+
+## A third meet-in-the-middle layer
+
+Task P2-09, tested on CPU 2026-12-22.
+
+In the solver's coordinates a block's right-branch values are B = R0 + rho·M1 + (j << 20)·M1, where rho is the 4-bit row slice and j the 10-bit mid slice. B itself is additive in rho and j, so a third layer would work if the probe key (the linear checks on D[0..22]) were too: then the left table could be bucketed by the row part and each block would only read its matching bucket.
+
+It isn't. For any linear form to split as g(rho) xor h(j), it must vanish on every mixed difference K(r,j) ^ K(r',j) ^ K(r,j') ^ K(r',j'). Over 300 random blocks those differences span all 23 dimensions of D[0..22] every time (also with only 32 or 8 values of j), so no linear check separates. No form is even affine in the mid bits alone (200 blocks, rank 23). Per bit, only D[0..2] are biased (57-65% of mixed differences vanish); from D[4] up they are 50/50. The xorshift by 27 and the multiply by M2 mix the two parts completely.
+
+Side measurement: 1,106 distinct probes per block over 400 blocks (14.8x collapse; the paper's exact figure is 1,069.3), with about 13 distinct probes among the 16 rows of each mid. So the rows do not cancel per mid; the collapse comes from different (row, mid) pairs landing on the same B[0..49].
+
+This closes the row/mid split. A third layer built on different coordinates is still open.
