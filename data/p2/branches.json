@@ -59,8 +59,12 @@
       "title": "Profile xsetseed-research on an RTX 4090",
       "summary": "Nsight Compute profile: how GPU time splits between the probe loop, filter-hit handling and table building.",
       "details": "Run ncu --set full on a few chunks of Sightem/xsetseed-research and report time per kernel and the main stall reasons. From the paper's own numbers, about 386 billion probes per second at 15.6 instructions each is only 17-35% of the card's capacity, so most time is somewhere other than the probe arithmetic.",
-      "evidence": "Throughput estimate from the paper's benchmark log. 2026-12-21: needs an Ampere-or-newer GPU. The probe kernel uses 99 KB of shared memory per block (PROBE_SMEM), above the 64 KB limit of the free Colab/Kaggle T4 (sm_75); it also spills on sm_75.",
+      "evidence": "Throughput estimate from the paper's benchmark log. 2026-12-21: needs an Ampere-or-newer GPU. The probe kernel uses 99 KB of shared memory per block (PROBE_SMEM), above the 64 KB limit of the free Colab/Kaggle T4 (sm_75); it also spills on sm_75. 2026-12-22: Colab notebook ready (L4 or A100 runtime): measures the real speedup against a Weyl brute force and the per-kernel GPU time.",
       "links": [
+        [
+          "Colab notebook",
+          "https://colab.research.google.com/github/gamer6969795/Xoroshiro128/blob/main/p2/gpu/colab/p2_colab.ipynb"
+        ],
         [
           "Notes",
           "research/xsetseed-near-optimality.md#hardware-headroom"
